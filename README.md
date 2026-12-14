@@ -8,10 +8,20 @@ A modern web application that leverages WebAssembly for high-performance image a
 - HEIC/HEIF input support — convert iPhone photos straight in the browser
 - Browser-based video conversion (MP4, WebM, MOV) via ffmpeg.wasm, with
   control over resolution, frame rate, quality, and audio
-- Modern UI built with shadcn/ui components
-- Dark/Light theme support
-- Drag and drop file uploads
-- Real-time conversion progress
+- Batch conversion: drop, browse or paste multiple files, per-file progress,
+  and "Download all" as a .zip
+- Clear 3-step flow (add files → choose format → download), responsive and
+  mobile-first, with dark/light themes and keyboard/screen-reader support
+- Nothing is uploaded — everything runs on your device
+
+## Adding a format
+
+Every format the UI knows about lives in [`src/config/formats.ts`](src/config/formats.ts).
+Add an entry to `INPUT_FORMATS` (accepted files) and/or `OUTPUT_FORMATS`
+(conversion targets) and the dropzone, format picker, validation and
+"Supported formats" section pick it up automatically. Set
+`supportsQuality: true` on an output format once the converter honours the
+quality setting for it.
 
 ## Tech Stack
 

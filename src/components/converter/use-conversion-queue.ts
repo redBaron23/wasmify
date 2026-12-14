@@ -1,0 +1,315 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_QUALITY,
+  MediaKind,
+  ORIGINAL,
+  findInputFormat,
+  getDefaultOutputFormat,
+  getOutputFormat,
+} from "@/config/formats";
+import type { ConversionSettings } from "@/lib/media-converter";
+
+export type ItemStatus = "queued" | "converting" | "done" | "error";
+
+export interface KindSettings {
+  format: string;
+  quality: number;
+  /** Video only */
+  resolution: string;
+  fps: string;
+  preserveAudio: boolean;
+}
+
+export interface QueueItem {
+  id: string;
+  file: File;
+  kind: MediaKind;
+  /** Label of the detected input format, e.g. "HEIC". */
+  formatLabel: string;
+  previewUrl?: string;
+  previewState: "loading" | "ready" | "none";
+  status: ItemStatus;
+  progress: number;
+  error?: string;
+  result?: {
+    url: string;
+    blob: Blob;
+    name: string;
+    /** Settings signature the result was produced with. */
+    signature: string;
+  };
+}
+
+export const DEFAULT_SETTINGS: Record<MediaKind, KindSettings> = {
+  image: {
+    format: getDefaultOutputFormat("image").id,
+    quality: DEFAULT_QUALITY.image,
+    resolution: ORIGINAL,
+    fps: ORIGINAL,
+    preserveAudio: true,
+  },
+  video: {
+    format: getDefaultOutputFormat("video").id,
+    quality: DEFAULT_QUALITY.video,
+    resolution: ORIGINAL,
+    fps: ORIGINAL,
+    preserveAudio: true,
+  },
+};
+
+/** Map UI settings onto the shape the converters expect. */
+function toConverterSettings(
+  kind: MediaKind,
+  s: KindSettings
+): ConversionSettings {
+  if (kind === "image") return { format: s.format, quality: s.quality };
+  return {
+    format: s.format,
+    quality: s.quality,
+    preserveAudio: s.preserveAudio,
+    resolution: s.resolution === ORIGINAL ? undefined : s.resolution,
+    fps: s.fps === ORIGINAL ? undefined : Number(s.fps),
+  };
+}
+
+function signatureOf(kind: MediaKind, s: KindSettings) {
+  return JSON.stringify(toConverterSettings(kind, s));
+}
+
+function outputName(file: File, format: string) {
+  const base = file.name.replace(/\.[^.]+$/, "") || "converted";
+  return `${base}.${format}`;
+}
+
+function errorMessage(error: unknown): string {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+      ? error
+      : "";
+  if (/memory|allocation/i.test(raw))
+    return "Your browser ran out of memory. Try a smaller file.";
+  if (/fetch|network|load/i.test(raw))
+    return "Couldn't load the converter. Check your connection and retry.";
+  if (/unsupported/i.test(raw)) return "This file can't be converted to that format.";
+  return "Something went wrong while converting this file.";
+}
+
+let idCounter = 0;
+const nextId = () => `f${Date.now().toString(36)}${(idCounter++).toString(36)}`;
+
+export function useConversionQueue() {
+  const [items, setItems] = useState<QueueItem[]>([]);
+  const [settings, setSettings] =
+    useState<Record<MediaKind, KindSettings>>(DEFAULT_SETTINGS);
+  const [isRunning, setIsRunning] = useState(false);
+
+  // Refs so the async conversion loop always sees the latest state.
+  const itemsRef = useRef(items);
+  const settingsRef = useRef(settings);
+  itemsRef.current = items;
+  settingsRef.current = settings;
+
+  const patch = useCallback((id: string, update: Partial<QueueItem>) => {
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...update } : item))
+    );
+  }, []);
+
+  /** Adds files; returns the ones that were rejected as unsupported. */
+  const addFiles = useCallback(
+    (files: File[]): File[] => {
+      const rejected: File[] = [];
+      const added: QueueItem[] = [];
+
+      for (const file of files) {
+        const format = findInputFormat(file);
+        if (!format) {
+          rejected.push(file);
+          continue;
+        }
+        const isHeic = format.id === "heic";
+        added.push({
+          id: nextId(),
+          file,
+          kind: format.kind,
+          formatLabel: format.label,
+          previewUrl: isHeic ? undefined : URL.createObjectURL(file),
+          previewState: isHeic ? "loading" : "ready",
+          status: "queued",
+          progress: 0,
+        });
+      }
+
+      if (added.length) setItems((prev) => [...prev, ...added]);
+
+      // Browsers can't render HEIC, so decode a JPEG just for the thumbnail.
+      for (const item of added.filter((i) => i.previewState === "loading")) {
+        import("@/lib/heic-converter")
+          .then(({ decodeHeicToJpeg }) => decodeHeicToJpeg(item.file))
+          .then((jpeg) =>
+            patch(item.id, {
+              previewUrl: URL.createObjectURL(jpeg),
+              previewState: "ready",
+            })
+          )
+          .catch(() => patch(item.id, { previewState: "none" }));
+      }
+
+      return rejected;
+    },
+    [patch]
+  );
+
+  const revoke = (item: QueueItem) => {
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    if (item.result) URL.revokeObjectURL(item.result.url);
+  };
+
+  const removeItem = useCallback((id: string) => {
+    setItems((prev) => {
+      const item = prev.find((i) => i.id === id);
+      if (item) revoke(item);
+      return prev.filter((i) => i.id !== id);
+    });
+  }, []);
+
+  const clear = useCallback(() => {
+    setItems((prev) => {
+      prev.forEach(revoke);
+      return [];
+    });
+    setSettings(DEFAULT_SETTINGS);
+  }, []);
+
+  const markPreviewFailed = useCallback(
+    (id: string) => patch(id, { previewState: "none" }),
+    [patch]
+  );
+
+  const updateSettings = useCallback(
+    (kind: MediaKind, update: Partial<KindSettings>) =>
+      setSettings((prev) => ({ ...prev, [kind]: { ...prev[kind], ...update } })),
+    []
+  );
+
+  /** An item needs (re)converting if it has no result for the current settings. */
+  const needsConversion = useCallback(
+    (item: QueueItem, s = settingsRef.current) =>
+      item.status !== "converting" &&
+      item.result?.signature !== signatureOf(item.kind, s[item.kind]),
+    []
+  );
+
+  const pending = useMemo(
+    () => items.filter((item) => needsConversion(item, settings)),
+    [items, settings, needsConversion]
+  );
+
+  const completed = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          item.result &&
+          item.result.signature === signatureOf(item.kind, settings[item.kind])
+      ),
+    [items, settings]
+  );
+
+  const convertAll = useCallback(async () => {
+    if (isRunning) return { done: 0, failed: 0 };
+    setIsRunning(true);
+    let done = 0;
+    let failed = 0;
+
+    const queue = itemsRef.current.filter((item) => needsConversion(item));
+    // Show every pending file as queued before we start.
+    setItems((prev) =>
+      prev.map((item) =>
+        queue.some((q) => q.id === item.id)
+          ? { ...item, status: "queued", progress: 0, error: undefined }
+          : item
+      )
+    );
+
+    for (const { id } of queue) {
+      // The user may have removed the file while we were busy.
+      const item = itemsRef.current.find((i) => i.id === id);
+      if (!item) continue;
+
+      const kindSettings = settingsRef.current[item.kind];
+      const converterSettings = toConverterSettings(item.kind, kindSettings);
+      const signature = signatureOf(item.kind, kindSettings);
+      patch(id, { status: "converting", progress: 0 });
+
+      try {
+        const onProgress = (value: number) =>
+          patch(id, { progress: Math.max(0, Math.min(100, Math.round(value))) });
+
+        const blob =
+          item.kind === "video"
+            ? await import("@/lib/video-converter").then(({ convertVideo }) =>
+                convertVideo(item.file, converterSettings, onProgress)
+              )
+            : await import("@/lib/media-converter").then(({ convertImage }) =>
+                convertImage(item.file, converterSettings, onProgress)
+              );
+
+        const mime = getOutputFormat(kindSettings.format, item.kind)?.mimeType;
+        const typed = mime && blob.type !== mime ? new Blob([blob], { type: mime }) : blob;
+
+        if (item.result) URL.revokeObjectURL(item.result.url);
+        patch(id, {
+          status: "done",
+          progress: 100,
+          result: {
+            blob: typed,
+            url: URL.createObjectURL(typed),
+            name: outputName(item.file, kindSettings.format),
+            signature,
+          },
+        });
+        done++;
+      } catch (error) {
+        console.error(`Conversion failed for ${item.file.name}:`, error);
+        patch(id, { status: "error", progress: 0, error: errorMessage(error) });
+        failed++;
+      }
+    }
+
+    setIsRunning(false);
+    return { done, failed };
+  }, [isRunning, needsConversion, patch]);
+
+  // Revoke object URLs on unmount.
+  useEffect(() => () => itemsRef.current.forEach(revoke), []);
+
+  const kinds = useMemo(
+    () =>
+      (["image", "video"] as MediaKind[]).filter((kind) =>
+        items.some((item) => item.kind === kind)
+      ),
+    [items]
+  );
+
+  return {
+    items,
+    kinds,
+    settings,
+    pending,
+    completed,
+    isRunning,
+    addFiles,
+    removeItem,
+    clear,
+    markPreviewFailed,
+    updateSettings,
+    convertAll,
+    isStale: (item: QueueItem) =>
+      !!item.result &&
+      item.result.signature !== signatureOf(item.kind, settings[item.kind]),
+  };
+}
