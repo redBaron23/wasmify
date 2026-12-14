@@ -1,0 +1,16 @@
+[package]
+name = "svg-renderer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+description = "SVG rasterizer for Wasmify, loaded only when an SVG is converted."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2.130"
+console_error_panic_hook = "0.1.7"
+# No system fonts in the browser: fonts are registered from JS on demand.
+resvg = { version = "0.51", default-features = false, features = ["fontdb", "raster-images"] }

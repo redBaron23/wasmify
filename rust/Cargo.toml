@@ -1,20 +1,25 @@
 [package]
 name = "media-converter"
-version = "0.1.0"
-edition = "2021"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
+
+[workspace]
+members = [".", "svg"]
 
 [dependencies]
-wasm-bindgen = "0.2"
-serde = { version = "1.0", features = ["derive"] }
-serde-wasm-bindgen = "0.6"
+wasm-bindgen = "0.2.130"
 js-sys = "0.3"
-# `default-features = false` drops rayon (threads are unavailable in plain
-# wasm32) and native AVIF decoding (dav1d is C). AVIF input is decoded by the
-# browser instead; AVIF output uses the pure-Rust ravif/rav1e encoder.
-image = { version = "0.25", default-features = false, features = [
+serde = { version = "1", features = ["derive"] }
+serde-wasm-bindgen = "0.6"
+console_error_panic_hook = "0.1.7"
+# `default-features = false` drops rayon (no threads in plain wasm32) and the
+# C-based AVIF decoder (dav1d). AVIF *encoding* uses the pure-Rust rav1e.
+image = { version = "0.25.10", default-features = false, features = [
   "avif",
   "bmp",
   "gif",
@@ -24,8 +29,58 @@ image = { version = "0.25", default-features = false, features = [
   "tiff",
   "webp",
 ] }
-console_error_panic_hook = "0.1.7"
+# libwebp (C) for WebP encoding: noticeably better quality per byte than the
+# pure-Rust encoder. Compiled for wasm with the shim in wasm-libc/.
+libwebp-sys = { version = "0.14.5", default-features = false }
+# Progressive JPEG with optimized Huffman tables: ~10-20% smaller than the
+# baseline encoder bundled in `image`.
+jpeg-encoder = "0.7.1"
+# Pure-Rust HEIC/HEIF decoder (no C toolchain, no unsafe).
+heic-decoder = "0.1.1"
+
+[dev-dependencies]
+serde_json = "1"
 
 [profile.release]
 opt-level = 3
-lto = true
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+# wasm-bindgen removes debug info itself; stripping here would also drop the
+# `target_features` section it reads.
+debug = false
+
+# Optimize dependencies for size by default (SVG parsing, text shaping,
+# fonts…) and only the hot codec paths for speed.
+[profile.release.package."*"]
+opt-level = "s"
+
+[profile.release.package.rav1e]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.heic-decoder]
+opt-level = 3
+[profile.release.package.jpeg-encoder]
+opt-level = 3
+[profile.release.package.libwebp-sys]
+opt-level = 3
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+[profile.release.package.tiny-skia]
+opt-level = 3
+[profile.release.package.color_quant]
+opt-level = 3
+
+[package.metadata.wasm-pack.profile.release]
+# wasm-pack would download binaryen from GitHub; we run wasm-opt from the
+# `binaryen` npm package instead (see scripts/build-wasm.mjs).
+wasm-opt = false
