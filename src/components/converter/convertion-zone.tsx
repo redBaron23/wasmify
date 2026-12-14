@@ -19,41 +19,15 @@ import { ProgressIndicator } from "./progress-indicator";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { ConversionStatus } from "@/types";
-import { convertImage } from "@/lib/media-converter";
-import { convertVideo, VideoConversionSettings } from "@/lib/video-converter";
+import { convertFile } from "@/lib/convert";
+import {
+  DROPZONE_ACCEPT,
+  SUPPORTED_INPUT_LABEL,
+  detectFileKind,
+  getOutputFormats,
+} from "@/lib/formats";
 import { decodeHeicToJpeg, isHeicFile } from "@/lib/heic-converter";
 import Image from "next/image";
-
-const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const VIDEO_MIME_TYPES = [
-  "video/mp4",
-  "video/webm",
-  "video/quicktime",
-  "video/x-matroska",
-  "video/x-msvideo",
-];
-const SUPPORTED_EXTENSIONS = [
-  "png",
-  "jpg",
-  "jpeg",
-  "webp",
-  "gif",
-  "heic",
-  "heif",
-  "mp4",
-  "webm",
-  "mov",
-  "mkv",
-  "avi",
-];
-
-function isSupportedFile(file: File): boolean {
-  if (isHeicFile(file)) return true;
-  if (IMAGE_MIME_TYPES.includes(file.type)) return true;
-  if (VIDEO_MIME_TYPES.includes(file.type)) return true;
-  const ext = file.name.split(".").pop()?.toLowerCase();
-  return !!ext && SUPPORTED_EXTENSIONS.includes(ext);
-}
 
 interface DetectedFile {
   file: File;
@@ -107,19 +81,15 @@ export function ConversionZone() {
   const { toast } = useToast();
 
   const handleFileSelect = async (file: File) => {
-    if (!isSupportedFile(file)) {
+    const type = detectFileKind(file);
+    if (!type) {
       toast({
         title: "Unsupported File Type",
-        description:
-          "Please select a PNG, JPEG, WebP, GIF, HEIC image, or an MP4/WebM/MOV video.",
+        description: `Supported images: ${SUPPORTED_INPUT_LABEL.image}. Supported videos: ${SUPPORTED_INPUT_LABEL.video}.`,
         variant: "destructive",
       });
       return;
     }
-
-    const type: "video" | "image" = file.type.startsWith("video/")
-      ? "video"
-      : "image";
     const heic = isHeicFile(file);
 
     setStatus("idle");
@@ -167,14 +137,12 @@ export function ConversionZone() {
         setProgress(Math.round(value));
       };
 
-      const convertedBlob =
-        detectedFile.type === "video"
-          ? await convertVideo(
-              detectedFile.file,
-              conversionSettings as VideoConversionSettings,
-              onProgress
-            )
-          : await convertImage(detectedFile.file, conversionSettings, onProgress);
+      const convertedBlob = await convertFile(
+        detectedFile.file,
+        detectedFile.type,
+        conversionSettings,
+        onProgress
+      );
 
       const url = URL.createObjectURL(convertedBlob);
       setConvertedUrl(url);
@@ -190,7 +158,9 @@ export function ConversionZone() {
       toast({
         title: "Conversion Failed",
         description:
-          "There was an error converting your file. Please try again.",
+          error instanceof Error && error.message
+            ? error.message
+            : "There was an error converting your file. Please try again.",
         variant: "destructive",
       });
     }
@@ -259,18 +229,7 @@ export function ConversionZone() {
           >
             <FileDropzone
               onFileSelect={handleFileSelect}
-              accept={{
-                "image/png": [],
-                "image/jpeg": [],
-                "image/webp": [],
-                "image/gif": [],
-                "image/heic": [".heic"],
-                "image/heif": [".heif"],
-                "video/mp4": [".mp4"],
-                "video/webm": [".webm"],
-                "video/quicktime": [".mov"],
-                "video/x-matroska": [".mkv"],
-              }}
+              accept={DROPZONE_ACCEPT}
             />
           </motion.div>
         ) : (
@@ -349,6 +308,7 @@ export function ConversionZone() {
 
                   <ConversionOptions
                     type={detectedFile.type}
+                    formats={getOutputFormats(detectedFile.file, detectedFile.type)}
                     onOptionsChange={(newSettings) =>
                       setConversionSettings({
                         ...conversionSettings,

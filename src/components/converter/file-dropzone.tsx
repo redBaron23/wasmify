@@ -2,6 +2,7 @@
 
 import { useDropzone } from "react-dropzone";
 import { cn } from "@/lib/utils";
+import { SUPPORTED_INPUT_LABEL } from "@/lib/formats";
 import { UploadCloud, ImageIcon, Film } from "lucide-react";
 
 export function FileDropzone({
@@ -42,11 +43,11 @@ export function FileDropzone({
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 mt-5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <ImageIcon className="w-3.5 h-3.5" />
-          JPG · PNG · WebP · GIF · HEIC
+          {SUPPORTED_INPUT_LABEL.image}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Film className="w-3.5 h-3.5" />
-          MP4 · WebM · MOV
+          {SUPPORTED_INPUT_LABEL.video}
         </span>
       </div>
     </div>
