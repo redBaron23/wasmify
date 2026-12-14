@@ -16,6 +16,13 @@ import {
   getDefaultOutputFormat,
   getOutputFormats,
 } from "@/config/formats";
+import {
+  DEFAULT_IMAGE_TOOLS,
+  SIZE_TARGET_QUALITY,
+  supportsTargetSize,
+  toEngineOptions,
+  type ImageToolSettings,
+} from "@/config/image-tools";
 import type { ConversionSettings } from "@/lib/media-converter";
 
 export type ItemStatus = "queued" | "converting" | "done" | "error";
@@ -27,6 +34,8 @@ export interface KindSettings {
   resolution: string;
   fps: string;
   preserveAudio: boolean;
+  /** Image only: compress / resize / crop / rotate / metadata tools. */
+  tools: ImageToolSettings;
 }
 
 export interface QueueItem {
@@ -57,6 +66,7 @@ export const DEFAULT_SETTINGS: Record<MediaKind, KindSettings> = {
     resolution: ORIGINAL,
     fps: ORIGINAL,
     preserveAudio: true,
+    tools: DEFAULT_IMAGE_TOOLS,
   },
   video: {
     format: getDefaultOutputFormat("video").id,
@@ -64,6 +74,7 @@ export const DEFAULT_SETTINGS: Record<MediaKind, KindSettings> = {
     resolution: ORIGINAL,
     fps: ORIGINAL,
     preserveAudio: true,
+    tools: DEFAULT_IMAGE_TOOLS,
   },
 };
 
@@ -72,7 +83,15 @@ function toConverterSettings(
   kind: MediaKind,
   s: KindSettings
 ): ConversionSettings {
-  if (kind === "image") return { format: s.format, quality: s.quality };
+  if (kind === "image") {
+    const image = toEngineOptions(s.tools, supportsTargetSize(s.format));
+    return {
+      format: s.format,
+      // With a target size the engine searches downwards from this cap.
+      quality: image.targetSize ? SIZE_TARGET_QUALITY : s.quality,
+      image,
+    };
+  }
   return {
     format: s.format,
     quality: s.quality,
@@ -108,6 +127,9 @@ function errorMessage(error: unknown): string {
   if (raw && raw.length <= 160) return raw;
   return "Something went wrong while converting this file.";
 }
+
+/** Inputs browsers can't show in an <img>; previewed via the Rust engine. */
+const DECODED_PREVIEW_FORMATS = ["heic", "tiff"];
 
 let idCounter = 0;
 const nextId = () => `f${Date.now().toString(36)}${(idCounter++).toString(36)}`;
@@ -175,15 +197,15 @@ export function useConversionQueue() {
           rejected.push(file);
           continue;
         }
-        const isHeic = format.id === "heic";
+        const decodePreview = DECODED_PREVIEW_FORMATS.includes(format.id);
         added.push({
           id: nextId(),
           file,
           kind: format.kind,
           formatId: format.id,
           formatLabel: format.label,
-          previewUrl: isHeic ? undefined : URL.createObjectURL(file),
-          previewState: isHeic ? "loading" : "ready",
+          previewUrl: decodePreview ? undefined : URL.createObjectURL(file),
+          previewState: decodePreview ? "loading" : "ready",
           status: "queued",
           progress: 0,
         });
@@ -191,10 +213,10 @@ export function useConversionQueue() {
 
       if (added.length) setItems((prev) => [...prev, ...added]);
 
-      // Browsers can't render HEIC, so decode a JPEG just for the thumbnail.
+      // Browsers can't render HEIC/TIFF: the Rust engine makes a thumbnail.
       for (const item of added.filter((i) => i.previewState === "loading")) {
-        import("@/lib/heic-converter")
-          .then(({ decodeHeicToJpeg }) => decodeHeicToJpeg(item.file))
+        import("@/lib/media-converter")
+          .then(({ renderPreview }) => renderPreview(item.file))
           .then((jpeg) =>
             patch(item.id, {
               previewUrl: URL.createObjectURL(jpeg),

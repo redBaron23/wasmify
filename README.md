@@ -7,6 +7,9 @@ A modern web application that leverages WebAssembly for high-performance image a
 - Browser-based image conversion using Rust/WebAssembly
   - Input: JPG/JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO, SVG (rasterized), HEIC/HEIF
   - Output: JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO
+  - Image tools: compress (quality or target file size), resize (presets,
+    custom size, keep aspect ratio), crop to an aspect ratio, rotate/flip,
+    and remove EXIF metadata. EXIF orientation is always respected.
 - Browser-based video conversion via ffmpeg.wasm (single-threaded core, no
   special COOP/COEP headers needed), with control over resolution, frame
   rate, quality, and audio
@@ -30,11 +33,12 @@ format picker, validation, "Supported formats" section and the engines
 ## Tech Stack
 
 - Next.js 15
-- Rust (WebAssembly, `image` crate) for image conversion, run in a Web Worker
+- Rust (WebAssembly) for every image step, run in a Web Worker — see
+  [`rust/README.md`](rust/README.md): `image` crate, libwebp, rav1e (AVIF),
+  `heic-decoder` (pure-Rust HEIC) and resvg (SVG, lazily loaded)
 - ffmpeg.wasm for video conversion — the worker and core are copied to
   `public/ffmpeg` by `scripts/copy-ffmpeg-assets.mjs` (runs on `postinstall`,
   `dev` and `build`)
-- heic2any for HEIC/HEIF decoding
 - shadcn/ui components
 - TailwindCSS
 - TypeScript
@@ -46,7 +50,10 @@ Make sure you have the following installed:
 
 - Node.js (Latest LTS version recommended)
 - pnpm
-- Rust and wasm-pack (for WebAssembly compilation)
+- Rust (with the `wasm32-unknown-unknown` target), wasm-pack and an LLVM
+  `clang` with the WebAssembly target (libwebp is C; see
+  [`rust/wasm-libc`](rust/wasm-libc/README.md)). Only needed to rebuild the
+  committed `.wasm` files in `src/wasm/`.
 
 ## Getting Started
 
@@ -79,7 +86,8 @@ Visit [http://localhost:3000](http://localhost:3000) to see the application.
 ## Development Scripts
 
 - `pnpm dev` - Build WebAssembly and start development server
-- `pnpm wasm-build` - Build WebAssembly module only
+- `pnpm wasm-build` - Build the WebAssembly modules only (`src/wasm/`,
+  optimized with `wasm-opt` from the `binaryen` npm package)
 - `pnpm vercel-build` - Build for production deployment
 
 ## Contributing

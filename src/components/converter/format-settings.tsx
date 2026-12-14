@@ -26,6 +26,8 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { supportsTargetSize, type ImageToolSettings } from "@/config/image-tools";
+import { CompressControl, ImageTools } from "./image-tools";
 import type { KindSettings } from "./use-conversion-queue";
 
 interface FormatSettingsProps {
@@ -57,9 +59,35 @@ export function FormatSettings({
   const formats = getOutputFormats(kind, inputIds);
   const selected = formats.find((f) => f.id === settings.format);
   const isVideoEngine = selected?.engine === "video";
+  const isImageEngine = kind === "image" && !isVideoEngine;
+  const updateTools = (update: Partial<ImageToolSettings>) =>
+    onChange({ tools: { ...settings.tools, ...update } });
   const KindIcon = kind === "video" ? Film : ImageIcon;
   const [quality, setQuality] = useState(settings.quality);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  const qualityControl = (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Label htmlFor={`${id}-quality`} className="text-sm">
+          Quality
+        </Label>
+        <span className="text-sm font-medium tabular-nums">{quality}%</span>
+      </div>
+      <Slider
+        id={`${id}-quality`}
+        value={[quality]}
+        min={10}
+        max={100}
+        step={5}
+        disabled={disabled}
+        onValueChange={([v]) => setQuality(v)}
+        onValueCommit={([v]) => onChange({ quality: v })}
+        aria-label="Quality"
+      />
+      <p className="text-xs text-muted-foreground">{qualityHint(quality)}</p>
+    </div>
+  );
 
   return (
     <section aria-labelledby={`${id}-title`} className="space-y-4">
@@ -123,27 +151,28 @@ export function FormatSettings({
         })}
       </RadioGroup>
 
-      {selected?.supportsQuality && (
-        <div className="space-y-3 rounded-xl border bg-background/60 p-3">
-          <div className="flex items-center justify-between">
-            <Label htmlFor={`${id}-quality`} className="text-sm">
-              Quality
-            </Label>
-            <span className="text-sm font-medium tabular-nums">{quality}%</span>
+      {isImageEngine && supportsTargetSize(settings.format) ? (
+        <CompressControl
+          tools={settings.tools}
+          disabled={disabled}
+          onChange={updateTools}
+          qualityControl={qualityControl}
+        />
+      ) : (
+        selected?.supportsQuality && (
+          <div className="rounded-xl border bg-background/60 p-3">
+            {qualityControl}
           </div>
-          <Slider
-            id={`${id}-quality`}
-            value={[quality]}
-            min={10}
-            max={100}
-            step={5}
-            disabled={disabled}
-            onValueChange={([v]) => setQuality(v)}
-            onValueCommit={([v]) => onChange({ quality: v })}
-            aria-label="Quality"
-          />
-          <p className="text-xs text-muted-foreground">{qualityHint(quality)}</p>
-        </div>
+        )
+      )}
+
+      {isImageEngine && (
+        <ImageTools
+          tools={settings.tools}
+          disabled={disabled}
+          onChange={updateTools}
+          lossy={supportsTargetSize(settings.format)}
+        />
       )}
 
       {isVideoEngine && (
