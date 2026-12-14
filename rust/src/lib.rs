@@ -220,3 +220,6 @@ fn run(source: Source, opts: &Options, progress: &Progress) -> Result<ProcessRes
         quality,
     })
 }
+
+#[cfg(test)]
+mod tests;

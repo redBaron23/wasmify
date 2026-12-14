@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useDropzone, type FileRejection } from "react-dropzone";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
@@ -27,11 +28,21 @@ import { cn } from "@/lib/utils";
 import { useConverterMessages } from "@/i18n/client";
 import { Stepper } from "./stepper";
 import { FileItem } from "./file-item";
-import { FormatSettings } from "./format-settings";
 import { downloadAll, formatBytes } from "./download";
 import { useConversionQueue, type ConverterPreset } from "./use-conversion-queue";
 
 const ACCEPT = getDropzoneAccept();
+
+// The output settings (Radix select/slider/switch/radio) only show up once
+// files are added, so keep them out of the initial bundle.
+const FormatSettings = dynamic(
+  () => import("./format-settings").then((m) => m.FormatSettings),
+  {
+    loading: () => (
+      <div className="h-48 animate-pulse rounded-xl bg-muted/40" aria-hidden />
+    ),
+  }
+);
 
 export interface ConverterProps {
   /**
@@ -155,6 +166,7 @@ export function Converter({ preset }: ConverterProps = {}) {
         role: "region",
       })}
       id="converter"
+      data-testid="converter"
     >
       <input {...getInputProps({ "aria-label": t.chooseFiles })} />
       <p className="sr-only" role="status" aria-live="polite">
@@ -169,6 +181,7 @@ export function Converter({ preset }: ConverterProps = {}) {
             variant="ghost"
             size="sm"
             onClick={queue.clear}
+            data-testid="start-over"
             disabled={isRunning}
             className="shrink-0 text-muted-foreground"
           >
@@ -217,6 +230,7 @@ export function Converter({ preset }: ConverterProps = {}) {
                   variant="outline"
                   size="sm"
                   onClick={open}
+                  data-testid="add-more"
                   disabled={isRunning}
                 >
                   <Plus />
@@ -288,6 +302,7 @@ export function Converter({ preset }: ConverterProps = {}) {
                 variant="outline"
                 size="lg"
                 onClick={handleDownloadAll}
+                data-testid="download-ready"
                 disabled={isZipping || isRunning}
                 className="h-11 px-5"
               >
@@ -299,6 +314,7 @@ export function Converter({ preset }: ConverterProps = {}) {
               <Button
                 size="lg"
                 onClick={handleDownloadAll}
+                data-testid="download-all"
                 disabled={isZipping}
                 className="h-11 px-6 text-[15px] shadow-lg shadow-primary/25"
               >
@@ -311,6 +327,7 @@ export function Converter({ preset }: ConverterProps = {}) {
               <Button
                 size="lg"
                 onClick={handleConvert}
+                data-testid="convert-button"
                 disabled={
                   isRunning ||
                   items.some((i) => i.previewState === "loading")
@@ -374,6 +391,7 @@ function EmptyDropzone({
     <button
       type="button"
       onClick={onBrowse}
+      data-testid="dropzone"
       className={cn(
         "group relative flex w-full flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all duration-200 sm:py-16",
         "border-muted-foreground/20 bg-gradient-to-b from-primary/[0.03] to-transparent",

@@ -13,12 +13,15 @@ import wasmInit, {
   type ProcessResult,
 } from "../wasm/media_converter";
 
-export type ImageWorkerRequest = {
-  id: number;
-  bytes: Uint8Array;
-  /** Passed to Rust as-is; see rust/src/options.rs. */
-  options: Record<string, unknown>;
-};
+export type ImageWorkerRequest =
+  | {
+      id: number;
+      bytes: Uint8Array;
+      /** Passed to Rust as-is; see rust/src/options.rs. */
+      options: Record<string, unknown>;
+    }
+  /** Fetch + compile the main wasm ahead of the first conversion. No reply. */
+  | { id: number; warmup: true };
 
 export type ImageWorkerResult = {
   bytes: Uint8Array;
@@ -152,6 +155,10 @@ function toResult(result: ProcessResult): ImageWorkerResult {
 }
 
 ctx.onmessage = async (event: MessageEvent<ImageWorkerRequest>) => {
+  if ("warmup" in event.data) {
+    await init().catch(() => {});
+    return;
+  }
   const { id, bytes, options } = event.data;
   const onProgress = (progress: number) =>
     ctx.postMessage({ id, type: "progress", progress } satisfies ImageWorkerResponse);

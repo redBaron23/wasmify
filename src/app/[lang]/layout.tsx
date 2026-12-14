@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "../globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/site/footer";
 import { LocaleProvider } from "@/i18n/client";
@@ -75,6 +76,7 @@ export default async function RootLayout({
               <Footer locale={lang} />
             </div>
             <Toaster />
+            <ServiceWorkerRegistration />
           </LocaleProvider>
         </ThemeProvider>
       </body>

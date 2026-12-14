@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Offline · Wasmify</title>
+    <link rel="icon" href="/favicon-32x32.png" />
+    <style>
+      :root {
+        --bg: #fcfcfd;
+        --fg: #0b0b10;
+        --muted: #5b5b6b;
+        --primary: #2563eb;
+        --card: #ffffff;
+        --border: #e4e4eb;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0b10;
+          --fg: #f4f4f6;
+          --muted: #a1a1b0;
+          --primary: #6b8cff;
+          --card: #14141c;
+          --border: #26263a;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        max-width: 420px;
+        width: 100%;
+        text-align: center;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px 24px;
+      }
+      img { width: 56px; height: 56px; border-radius: 14px; }
+      h1 { font-size: 1.4rem; margin: 16px 0 8px; letter-spacing: -0.01em; }
+      p { color: var(--muted); margin: 0 0 24px; }
+      a {
+        display: inline-block;
+        background: var(--primary);
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+        padding: 10px 20px;
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main data-testid="offline-page">
+      <img src="/android-chrome-192x192.png" alt="" />
+      <h1>You're offline</h1>
+      <p>
+        This page hasn't been saved for offline use yet. Open Wasmify once
+        while connected and it will keep working without internet — your files
+        are always converted on your device.
+      </p>
+      <p lang="es">
+        Sin conexión: esta página todavía no se guardó para usarla offline.
+        Abrí Wasmify una vez con internet y va a seguir funcionando sin
+        conexión — tus archivos siempre se convierten en tu dispositivo.
+      </p>
+      <a href="/">Try again · Reintentar</a>
+    </main>
+  </body>
+</html>

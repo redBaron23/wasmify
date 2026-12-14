@@ -283,7 +283,13 @@ export function useConversionQueue(preset?: ConverterPreset) {
         });
       }
 
-      if (added.length) setItems((prev) => [...prev, ...added]);
+      if (added.length) {
+        setItems((prev) => [...prev, ...added]);
+        // Start fetching/compiling the engines these files will need.
+        import("@/lib/preload-engines")
+          .then(({ preloadEngines }) => preloadEngines(added.map((i) => i.kind)))
+          .catch(() => {});
+      }
 
       // Browsers can't render HEIC/TIFF: the Rust engine makes a thumbnail.
       for (const item of added.filter((i) => i.previewState === "loading")) {

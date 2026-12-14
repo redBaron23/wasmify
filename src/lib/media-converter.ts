@@ -63,6 +63,16 @@ function getWorker(): Worker {
   return worker;
 }
 
+/**
+ * Spins up the image worker and compiles the Rust/wasm engine in the
+ * background (called when an image is added) so the first conversion
+ * doesn't pay for it. The wasm is never fetched on page load.
+ */
+export function preloadImageEngine(): void {
+  if (typeof Worker === "undefined") return;
+  getWorker().postMessage({ id: -1, warmup: true } satisfies ImageWorkerRequest);
+}
+
 /** Runs the full decode → edit → encode pipeline in the worker. */
 export function processImage(
   bytes: Uint8Array,

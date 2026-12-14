@@ -173,7 +173,9 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <CollapsibleTrigger
+        data-testid="image-tools-toggle"
+        className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex items-center gap-2">
           {t.more}
           {active > 0 && (
@@ -198,12 +200,16 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 onValueChange={(resize) => onChange({ resize })}
                 disabled={disabled}
               >
-                <SelectTrigger id={`${id}-resize`} className="bg-background">
+                <SelectTrigger
+                  id={`${id}-resize`}
+                  data-testid="resize-select"
+                  className="bg-background"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {RESIZE_PRESETS.map((p) => (
-                    <SelectItem key={p.value} value={p.value}>
+                    <SelectItem key={p.value} value={p.value} data-value={p.value}>
                       {t.resizePresets[p.value] ?? p.label}
                     </SelectItem>
                   ))}
@@ -219,12 +225,16 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 onValueChange={(crop) => onChange({ crop })}
                 disabled={disabled}
               >
-                <SelectTrigger id={`${id}-crop`} className="bg-background">
+                <SelectTrigger
+                  id={`${id}-crop`}
+                  data-testid="crop-select"
+                  className="bg-background"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {CROP_PRESETS.map((p) => (
-                    <SelectItem key={p.value} value={p.value}>
+                    <SelectItem key={p.value} value={p.value} data-value={p.value}>
                       {t.cropPresets[p.value] ?? p.label}
                     </SelectItem>
                   ))}
@@ -242,6 +252,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                   </Label>
                   <input
                     id={`${id}-w`}
+                    data-testid="resize-width"
                     type="number"
                     inputMode="numeric"
                     min={1}
@@ -258,6 +269,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                   </Label>
                   <input
                     id={`${id}-h`}
+                    data-testid="resize-height"
                     type="number"
                     inputMode="numeric"
                     min={1}

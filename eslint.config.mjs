@@ -27,6 +27,11 @@ const eslintConfig = defineConfig([
     "src/wasm/**",
     // ffmpeg.wasm assets copied from node_modules (scripts/copy-ffmpeg-assets.mjs)
     "public/ffmpeg/**",
+    // service worker generated from src/sw.ts by @serwist/next
+    "public/sw.js",
+    "public/swe-worker-*.js",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

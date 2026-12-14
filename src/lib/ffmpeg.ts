@@ -6,8 +6,9 @@ import { getExtension } from "./formats";
  * engines. Nothing here runs (and nothing is downloaded) until the first
  * video/audio conversion calls `initFFmpeg()`.
  *
- * ffmpeg.wasm assets are served from /public/ffmpeg (copied from node_modules
- * by scripts/copy-ffmpeg-assets.mjs).
+ * ffmpeg.wasm assets are served from /public/ffmpeg/<version> (copied from
+ * node_modules by scripts/copy-ffmpeg-assets.mjs; the versioned folder lets
+ * them be cached as immutable — see next.config.ts).
  *
  * We pass our own `classWorkerURL` instead of letting the bundler pick up the
  * worker inside @ffmpeg/ffmpeg: once webpack bundles that worker it rewrites
@@ -15,7 +16,7 @@ import { getExtension } from "./formats";
  * with `Cannot find module 'blob:...'`. The single-threaded core is used, so
  * no SharedArrayBuffer and no COOP/COEP headers are needed.
  */
-const FFMPEG_BASE_PATH = "/ffmpeg";
+const FFMPEG_BASE_PATH = process.env.NEXT_PUBLIC_FFMPEG_BASE_PATH ?? "/ffmpeg";
 
 let ffmpegInstance: FFmpeg | null = null;
 let loadPromise: Promise<FFmpeg> | null = null;
@@ -64,6 +65,15 @@ export async function initFFmpeg(): Promise<FFmpeg> {
       "Could not load the media engine (ffmpeg.wasm). Check your connection and try again."
     );
   }
+}
+
+/**
+ * Starts downloading and compiling ffmpeg.wasm in the background (as soon as
+ * a video or audio file is added) so the first conversion starts right away.
+ * Errors are ignored here; the conversion retries and reports them.
+ */
+export function preloadFFmpeg(): void {
+  initFFmpeg().catch(() => {});
 }
 
 /** Drops the instance so the next conversion starts from a fresh worker. */
