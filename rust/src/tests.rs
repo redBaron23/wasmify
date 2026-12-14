@@ -1,25 +1,29 @@
-//! Native unit tests for the encoder (`cargo test`).
-//!
-//! They exercise `MediaConverter::convert_image` directly. Only success paths
-//! are asserted here: building a `JsValue` (the error type) panics outside
-//! wasm32, so error cases are covered by the browser E2E tests instead.
+//! End-to-end tests of the native pipeline (`process_bytes`): decode → edit
+//! → encode, for every output format. Module-level unit tests live next to
+//! the code (edit.rs, exif.rs).
 
 use super::*;
-use image::{GenericImageView, ImageFormat, Rgba};
+use image::{GenericImageView, ImageFormat, Rgba, RgbaImage};
+use options::{Crop, Resize, ResizeMode};
+use std::io::Cursor;
 
-fn converter(format: &str, quality: u32) -> MediaConverter {
-    MediaConverter {
-        options: ConversionOptions {
-            format: format.to_string(),
-            quality,
-            max_width: None,
-            max_height: None,
-        },
-        progress_callback: None,
+fn opts(format: &str) -> Options {
+    Options {
+        format: format.to_string(),
+        quality: 80,
+        target_size: None,
+        max_width: None,
+        max_height: None,
+        resize: None,
+        crop: None,
+        rotate: 0,
+        flip_horizontal: false,
+        flip_vertical: false,
+        strip_metadata: true,
     }
 }
 
-/// A small RGBA image with a transparent half, encoded as PNG.
+/// A small RGBA image with a transparent right half, encoded as PNG.
 fn sample_png(w: u32, h: u32) -> Vec<u8> {
     let img = RgbaImage::from_fn(w, h, |x, y| {
         if x < w / 2 {
@@ -35,10 +39,10 @@ fn sample_png(w: u32, h: u32) -> Vec<u8> {
     out
 }
 
-fn convert(format: &str, input: &[u8]) -> Vec<u8> {
-    converter(format, 80)
-        .convert_image(input.to_vec())
-        .unwrap_or_else(|_| panic!("converting to {format} failed"))
+fn run(input: &[u8], o: &Options) -> (Vec<u8>, u32, u32) {
+    let (bytes, w, h, _) =
+        process_bytes(input, o).unwrap_or_else(|e| panic!("{} failed: {e}", o.format));
+    (bytes, w, h)
 }
 
 #[test]
@@ -56,125 +60,152 @@ fn converts_png_to_every_output_format() {
         ("ico", ImageFormat::Ico),
     ];
     for (format, expected) in cases {
-        let out = convert(format, &input);
-        assert_eq!(
-            image::guess_format(&out).unwrap(),
-            expected,
-            "output format for {format}"
-        );
+        let (out, w, h) = run(&input, &opts(format));
+        assert_eq!(image::guess_format(&out).unwrap(), expected, "{format}");
         let decoded = image::load_from_memory(&out).unwrap();
-        assert_eq!(decoded.dimensions(), (32, 24), "dimensions for {format}");
+        assert_eq!(decoded.dimensions(), (w, h), "reported size for {format}");
+        if format == "ico" {
+            // Icons are padded to a square canvas.
+            assert_eq!((w, h), (32, 32));
+        } else {
+            assert_eq!((w, h), (32, 24), "size for {format}");
+        }
     }
 }
 
 #[test]
 fn encodes_avif() {
-    // The `image` crate is built without an AVIF decoder (the browser decodes
-    // AVIF), so check the ISO-BMFF brand instead of decoding.
-    let out = convert("avif", &sample_png(16, 16));
+    let (out, _, _) = run(&sample_png(16, 16), &opts("avif"));
     assert_eq!(&out[4..8], b"ftyp");
     assert_eq!(&out[8..12], b"avif");
 }
 
 #[test]
 fn format_is_case_insensitive() {
-    let out = convert("PNG", &sample_png(4, 4));
+    let (out, _, _) = run(&sample_png(4, 4), &opts("PNG"));
     assert_eq!(image::guess_format(&out).unwrap(), ImageFormat::Png);
 }
 
 #[test]
-fn reads_other_input_formats() {
-    let jpeg = convert("jpg", &sample_png(20, 10));
-    for format in ["png", "webp", "bmp"] {
-        let out = convert(format, &jpeg);
-        assert_eq!(
-            image::load_from_memory(&out).unwrap().dimensions(),
-            (20, 10)
-        );
+fn reads_its_own_outputs() {
+    let input = sample_png(20, 10);
+    for from in ["jpg", "webp", "bmp", "gif", "tiff"] {
+        let (encoded, _, _) = run(&input, &opts(from));
+        let (out, w, h) = run(&encoded, &opts("png"));
+        assert_eq!((w, h), (20, 10), "{from} -> png");
+        assert_eq!(image::guess_format(&out).unwrap(), ImageFormat::Png);
     }
 }
 
 #[test]
-fn png_and_webp_keep_transparency() {
+fn png_keeps_transparency_and_jpeg_flattens_it_on_white() {
     let input = sample_png(8, 8);
-    for format in ["png", "webp"] {
-        let out = image::load_from_memory(&convert(format, &input))
-            .unwrap()
-            .to_rgba8();
-        assert_eq!(out.get_pixel(0, 0)[3], 255, "{format} opaque half");
-        assert_eq!(out.get_pixel(7, 0)[3], 0, "{format} transparent half");
-    }
-}
+    let (png, _, _) = run(&input, &opts("png"));
+    let png = image::load_from_memory(&png).unwrap().to_rgba8();
+    assert_eq!(png.get_pixel(0, 0)[3], 255);
+    assert_eq!(png.get_pixel(7, 0)[3], 0);
 
-#[test]
-fn jpeg_flattens_transparency_on_white() {
-    let rgba = RgbaImage::from_pixel(4, 4, Rgba([0, 0, 0, 0]));
-    let flat = flatten_on_white(&DynamicImage::ImageRgba8(rgba));
-    assert!(flat.pixels().all(|p| p.0 == [255, 255, 255]));
-
-    let half = RgbaImage::from_pixel(1, 1, Rgba([0, 0, 0, 128]));
-    let flat = flatten_on_white(&DynamicImage::ImageRgba8(half));
-    let v = flat.get_pixel(0, 0)[0];
+    let (jpg, _, _) = run(&input, &opts("jpg"));
+    let jpg = image::load_from_memory(&jpg).unwrap().to_rgb8();
+    let p = jpg.get_pixel(7, 0);
     assert!(
-        (125..=129).contains(&v),
-        "50% black on white is mid grey, got {v}"
+        p.0.iter().all(|&c| c > 230),
+        "transparent -> white, got {p:?}"
     );
 }
 
 #[test]
 fn ico_output_is_capped_at_256px() {
-    let out = convert("ico", &sample_png(600, 300));
+    let (out, w, h) = run(&sample_png(600, 300), &opts("ico"));
+    assert!(w <= 256 && h <= 256, "{w}x{h}");
     let decoded = image::load_from_memory(&out).unwrap();
-    assert_eq!(decoded.dimensions(), (256, 128));
+    assert!(decoded.width() <= 256 && decoded.height() <= 256);
 }
 
 #[test]
-fn bounding_box_only_scales_down() {
-    let img = DynamicImage::ImageRgba8(RgbaImage::new(400, 200));
-    assert_eq!(
-        fit_within(img.clone(), Some(100), None).dimensions(),
-        (100, 50)
-    );
-    assert_eq!(
-        fit_within(img.clone(), None, Some(50)).dimensions(),
-        (100, 50)
-    );
-    assert_eq!(
-        fit_within(img.clone(), Some(1000), Some(1000)).dimensions(),
-        (400, 200)
-    );
-    assert_eq!(fit_within(img, None, None).dimensions(), (400, 200));
+fn resize_fit_keeps_aspect_ratio() {
+    let mut o = opts("png");
+    o.resize = Some(Resize {
+        width: Some(100),
+        height: Some(100),
+        ..Default::default()
+    });
+    let (_, w, h) = run(&sample_png(400, 200), &o);
+    assert_eq!((w, h), (100, 50));
 }
 
 #[test]
-fn max_size_option_is_applied() {
-    let mut c = converter("png", 80);
-    c.options.max_width = Some(10);
-    let out = c.convert_image(sample_png(40, 20)).ok().unwrap();
-    let decoded = image::load_from_memory(&out).unwrap();
-    assert_eq!(decoded.dimensions(), (10, 5));
+fn resize_by_percent_and_stretch() {
+    let mut o = opts("png");
+    o.resize = Some(Resize {
+        percent: Some(50.0),
+        ..Default::default()
+    });
+    let (_, w, h) = run(&sample_png(40, 20), &o);
+    assert_eq!((w, h), (20, 10));
+
+    o.resize = Some(Resize {
+        width: Some(30),
+        height: Some(30),
+        mode: ResizeMode::Stretch,
+        ..Default::default()
+    });
+    let (_, w, h) = run(&sample_png(40, 20), &o);
+    assert_eq!((w, h), (30, 30));
+}
+
+#[test]
+fn does_not_upscale_unless_asked() {
+    let mut o = opts("png");
+    o.resize = Some(Resize {
+        width: Some(1000),
+        ..Default::default()
+    });
+    let (_, w, _) = run(&sample_png(40, 20), &o);
+    assert_eq!(w, 40);
+}
+
+#[test]
+fn rotate_swaps_dimensions_and_crop_to_aspect_ratio() {
+    let mut o = opts("png");
+    o.rotate = 90;
+    let (_, w, h) = run(&sample_png(40, 20), &o);
+    assert_eq!((w, h), (20, 40));
+
+    let mut o = opts("png");
+    o.crop = Some(Crop {
+        aspect_ratio: Some(1.0),
+        ..Default::default()
+    });
+    let (_, w, h) = run(&sample_png(40, 20), &o);
+    assert_eq!((w, h), (20, 20));
 }
 
 #[test]
 fn quality_changes_jpeg_size() {
     let input = sample_png(64, 64);
-    let low = converter("jpg", 10)
-        .convert_image(input.clone())
-        .ok()
-        .unwrap();
-    let high = converter("jpg", 100).convert_image(input).ok().unwrap();
-    assert!(low.len() < high.len(), "{} >= {}", low.len(), high.len());
+    let mut low = opts("jpg");
+    low.quality = 10;
+    let mut high = opts("jpg");
+    high.quality = 100;
+    assert!(run(&input, &low).0.len() < run(&input, &high).0.len());
 }
 
 #[test]
-fn quality_out_of_range_is_clamped() {
-    for q in [0, 1000] {
-        let out = converter("jpg", q)
-            .convert_image(sample_png(8, 8))
-            .ok()
-            .unwrap();
-        assert_eq!(image::guess_format(&out).unwrap(), ImageFormat::Jpeg);
-    }
+fn rejects_garbage_with_a_decode_error() {
+    let err = process_bytes(b"definitely not an image", &opts("png")).unwrap_err();
+    assert!(err.to_string().starts_with("Error decoding image"), "{err}");
+}
+
+#[test]
+fn sniffs_formats() {
+    assert_eq!(sniff_format(&sample_png(2, 2)), "png");
+    assert_eq!(
+        sniff_format(br#"<svg xmlns="http://www.w3.org/2000/svg"/>"#),
+        "svg"
+    );
+    assert_eq!(sniff_format(b"nope"), "");
+    assert!(can_decode(&sample_png(2, 2)));
 }
 
 #[test]

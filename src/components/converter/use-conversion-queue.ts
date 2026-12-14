@@ -19,6 +19,13 @@ import {
   getOutputFormat,
   getOutputFormats,
 } from "@/config/formats";
+import {
+  DEFAULT_IMAGE_TOOLS,
+  SIZE_TARGET_QUALITY,
+  supportsTargetSize,
+  toEngineOptions,
+  type ImageToolSettings,
+} from "@/config/image-tools";
 import type { ConversionSettings } from "@/lib/convert";
 
 const ALL_KINDS = Object.keys(MEDIA_KINDS) as MediaKind[];
@@ -40,6 +47,8 @@ export interface KindSettings {
   trimStart: string;
   trimEnd: string;
   normalize: boolean;
+  /** Image only: compress / resize / crop / rotate / metadata tools. */
+  tools: ImageToolSettings;
 }
 
 export interface QueueItem {
@@ -77,6 +86,7 @@ const defaultsFor = (kind: MediaKind): KindSettings => ({
   trimStart: "",
   trimEnd: "",
   normalize: false,
+  tools: DEFAULT_IMAGE_TOOLS,
 });
 
 export const DEFAULT_SETTINGS = Object.fromEntries(
@@ -116,7 +126,15 @@ function toConverterSettings(
       },
     };
   }
-  if (kind === "image") return { format: s.format, quality: s.quality };
+  if (kind === "image") {
+    const image = toEngineOptions(s.tools, supportsTargetSize(s.format));
+    return {
+      format: s.format,
+      // With a target size the engine searches downwards from this cap.
+      quality: image.targetSize ? SIZE_TARGET_QUALITY : s.quality,
+      image,
+    };
+  }
   return {
     format: s.format,
     quality: s.quality,
@@ -169,6 +187,9 @@ function initialSettings(preset?: ConverterPreset): Record<MediaKind, KindSettin
     [preset.kind]: { ...DEFAULT_SETTINGS[preset.kind], format: preset.format },
   };
 }
+
+/** Inputs browsers can't show in an <img>; previewed via the Rust engine. */
+const DECODED_PREVIEW_FORMATS = ["heic", "tiff"];
 
 let idCounter = 0;
 const nextId = () => `f${Date.now().toString(36)}${(idCounter++).toString(36)}`;
@@ -248,15 +269,15 @@ export function useConversionQueue(preset?: ConverterPreset) {
           rejected.push(file);
           continue;
         }
-        const isHeic = format.id === "heic";
+        const decodePreview = DECODED_PREVIEW_FORMATS.includes(format.id);
         added.push({
           id: nextId(),
           file,
           kind: format.kind,
           formatId: format.id,
           formatLabel: format.label,
-          previewUrl: isHeic ? undefined : URL.createObjectURL(file),
-          previewState: isHeic ? "loading" : "ready",
+          previewUrl: decodePreview ? undefined : URL.createObjectURL(file),
+          previewState: decodePreview ? "loading" : "ready",
           status: "queued",
           progress: 0,
         });
@@ -270,10 +291,10 @@ export function useConversionQueue(preset?: ConverterPreset) {
           .catch(() => {});
       }
 
-      // Browsers can't render HEIC, so decode a JPEG just for the thumbnail.
+      // Browsers can't render HEIC/TIFF: the Rust engine makes a thumbnail.
       for (const item of added.filter((i) => i.previewState === "loading")) {
-        import("@/lib/heic-converter")
-          .then(({ decodeHeicToJpeg }) => decodeHeicToJpeg(item.file))
+        import("@/lib/media-converter")
+          .then(({ renderPreview }) => renderPreview(item.file))
           .then((jpeg) =>
             patch(item.id, {
               previewUrl: URL.createObjectURL(jpeg),

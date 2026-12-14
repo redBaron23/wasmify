@@ -1,0 +1,6 @@
+# C sources (libwebp) are compiled for wasm32-unknown-unknown against the tiny
+# libc headers in wasm-libc/include; malloc/free/qsort are implemented in Rust
+# (src/libc_shim.rs). Native builds (tests, examples) use the system libc.
+[env]
+CC_wasm32_unknown_unknown = { value = "wasm-libc/clang.sh", relative = true }
+

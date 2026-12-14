@@ -109,7 +109,7 @@ const en = {
         answer:
           "WebAssembly (Wasm) is a W3C standard that lets browsers run compiled code from languages like Rust and C at near-native speed, inside the same security sandbox as JavaScript.",
         body: [
-          "Wasmify's image engine is written in Rust using the open-source `image` crate and compiled to WebAssembly. Formats the Rust decoder doesn't read (AVIF and SVG input) are decoded by the browser first, and iPhone HEIC photos are decoded with heic2any.",
+          "Wasmify's image engine is written in Rust (the open-source `image` crate, libwebp, rav1e, resvg and a pure-Rust HEIC decoder) and compiled to WebAssembly, so iPhone HEIC photos and SVGs are decoded in Rust too. Only AVIF input is decoded by the browser first.",
           "Video and audio conversions use ffmpeg.wasm, the FFmpeg multimedia toolkit compiled to WebAssembly. It produces MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV and animated GIF video, and MP3, M4A (AAC), OGG (Vorbis), Opus, WAV and FLAC audio — including audio extracted from videos.",
         ],
       },
@@ -282,7 +282,7 @@ const es: Dictionary = {
         answer:
           "WebAssembly (Wasm) es un estándar del W3C que permite a los navegadores ejecutar código compilado de lenguajes como Rust y C a velocidad casi nativa, dentro del mismo entorno aislado (sandbox) que JavaScript.",
         body: [
-          "El motor de imágenes de Wasmify está escrito en Rust con la librería de código abierto `image` y compilado a WebAssembly. Los formatos que el decodificador de Rust no lee (AVIF y SVG de entrada) los decodifica primero el navegador, y las fotos HEIC del iPhone se decodifican con heic2any.",
+          "El motor de imágenes de Wasmify está escrito en Rust (la librería de código abierto `image`, libwebp, rav1e, resvg y un decodificador HEIC en Rust puro) y compilado a WebAssembly, así que las fotos HEIC del iPhone y los SVG también se decodifican en Rust. Solo los AVIF de entrada los decodifica primero el navegador.",
           "Las conversiones de video y audio usan ffmpeg.wasm, el kit multimedia FFmpeg compilado a WebAssembly. Genera video MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV y GIF animado, y audio MP3, M4A (AAC), OGG (Vorbis), Opus, WAV y FLAC, incluido el audio extraído de videos.",
         ],
       },

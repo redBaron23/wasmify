@@ -29,7 +29,9 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { supportsTargetSize, type ImageToolSettings } from "@/config/image-tools";
 import { useConverterMessages } from "@/i18n/client";
+import { CompressControl, ImageTools } from "./image-tools";
 import { parseTime, type KindSettings } from "./use-conversion-queue";
 
 const KIND_ICONS = { image: ImageIcon, video: Film, audio: Music } as const;
@@ -62,9 +64,35 @@ export function FormatSettings({
   const selected = formats.find((f) => f.id === settings.format);
   const isVideoEngine = selected?.engine === "video";
   const isAudioEngine = selected?.engine === "audio";
+  const isImageEngine = kind === "image" && !isVideoEngine && !isAudioEngine;
+  const updateTools = (update: Partial<ImageToolSettings>) =>
+    onChange({ tools: { ...settings.tools, ...update } });
   const KindIcon = KIND_ICONS[kind];
   const [quality, setQuality] = useState(settings.quality);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  const qualityControl = (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Label htmlFor={`${id}-quality`} className="text-sm">
+          {t.quality}
+        </Label>
+        <span className="text-sm font-medium tabular-nums">{quality}%</span>
+      </div>
+      <Slider
+        id={`${id}-quality`}
+        value={[quality]}
+        min={10}
+        max={100}
+        step={5}
+        disabled={disabled}
+        onValueChange={([v]) => setQuality(v)}
+        onValueCommit={([v]) => onChange({ quality: v })}
+        aria-label={t.quality}
+      />
+      <p className="text-xs text-muted-foreground">{t.qualityHint(quality)}</p>
+    </div>
+  );
 
   return (
     <section
@@ -134,27 +162,28 @@ export function FormatSettings({
         })}
       </RadioGroup>
 
-      {selected?.supportsQuality && (
-        <div className="space-y-3 rounded-xl border bg-background/60 p-3">
-          <div className="flex items-center justify-between">
-            <Label htmlFor={`${id}-quality`} className="text-sm">
-              {t.quality}
-            </Label>
-            <span className="text-sm font-medium tabular-nums">{quality}%</span>
+      {isImageEngine && supportsTargetSize(settings.format) ? (
+        <CompressControl
+          tools={settings.tools}
+          disabled={disabled}
+          onChange={updateTools}
+          qualityControl={qualityControl}
+        />
+      ) : (
+        selected?.supportsQuality && (
+          <div className="rounded-xl border bg-background/60 p-3">
+            {qualityControl}
           </div>
-          <Slider
-            id={`${id}-quality`}
-            value={[quality]}
-            min={10}
-            max={100}
-            step={5}
-            disabled={disabled}
-            onValueChange={([v]) => setQuality(v)}
-            onValueCommit={([v]) => onChange({ quality: v })}
-            aria-label={t.quality}
-          />
-          <p className="text-xs text-muted-foreground">{t.qualityHint(quality)}</p>
-        </div>
+        )
+      )}
+
+      {isImageEngine && (
+        <ImageTools
+          tools={settings.tools}
+          disabled={disabled}
+          onChange={updateTools}
+          lossy={supportsTargetSize(settings.format)}
+        />
       )}
 
       {isVideoEngine && (

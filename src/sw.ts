@@ -2,7 +2,8 @@
 // Service worker, compiled by @serwist/next to public/sw.js (production only).
 //
 // - Precache: the app shell (Next.js static chunks, CSS, fonts, the Rust/wasm
-//   image encoder and its worker), icons, each locale's home page (/en, /es)
+//   image engine, the lazy SVG renderer and their worker), icons, the SVG
+//   fonts (public/fonts), each locale's home page (/en, /es)
 //   and public/offline.html.
 // - ffmpeg.wasm (public/ffmpeg/<version>/, ~31 MB) is cached on first use —
 //   the app prefetches it as soon as a video is added — with CacheFirst: the

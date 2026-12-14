@@ -56,6 +56,35 @@ test("works offline: reload and convert an image", async ({ page, context }) => 
   await expect(page.getByTestId("offline-indicator")).toBeHidden();
 });
 
+test("works offline: SVG with text (lazy SVG renderer + fonts are precached)", async ({
+  page,
+  context,
+}) => {
+  await installApp(page);
+  await context.setOffline(true);
+  await page.reload();
+  await page
+    .getByTestId("converter")
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: "label.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><text x="4" y="28" font-family="Arial" font-size="24">Hola</text></svg>'
+      ),
+    });
+  await chooseFormat(page, "image", "png");
+  await convertAll(page);
+  const { bytes } = await download(page, page.getByTestId("download-file"));
+  expect(MAGIC.png(bytes)).toBe(true);
+
+  // The worker fetches these for <text>; they must be in the precache.
+  const fontCached = await page.evaluate(async () =>
+    Boolean(await caches.match("/fonts/LiberationSans-Regular.ttf", { ignoreSearch: true }))
+  );
+  expect(fontCached).toBe(true);
+});
+
 test("works offline: video once ffmpeg was cached", async ({ page, context }) => {
   await installApp(page);
   // Adding a video prefetches ffmpeg.wasm through the service worker.

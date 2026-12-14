@@ -7,6 +7,9 @@ A modern web application that leverages WebAssembly for high-performance image a
 - Browser-based image conversion using Rust/WebAssembly
   - Input: JPG/JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO, SVG (rasterized), HEIC/HEIF
   - Output: JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO
+  - Image tools: compress (quality or target file size), resize (presets,
+    custom size, keep aspect ratio), crop to an aspect ratio, rotate/flip,
+    and remove EXIF metadata. EXIF orientation is always respected.
 - Browser-based video conversion via ffmpeg.wasm (single-threaded core, no
   special COOP/COEP headers needed), with control over resolution, frame
   rate, quality, and audio
@@ -46,11 +49,12 @@ format picker, validation, "Supported formats" section and the engines
 ## Tech Stack
 
 - Next.js 15
-- Rust (WebAssembly, `image` crate) for image conversion, run in a Web Worker
+- Rust (WebAssembly) for every image step, run in a Web Worker — see
+  [`rust/README.md`](rust/README.md): `image` crate, libwebp, rav1e (AVIF),
+  `heic-decoder` (pure-Rust HEIC) and resvg (SVG, lazily loaded)
 - ffmpeg.wasm for video conversion — the worker and core are copied to
   `public/ffmpeg/<version>` by `scripts/copy-ffmpeg-assets.mjs` (runs on `postinstall`,
   `dev` and `build`)
-- heic2any for HEIC/HEIF decoding
 - shadcn/ui components
 - TailwindCSS
 - TypeScript
@@ -62,7 +66,10 @@ Make sure you have the following installed:
 
 - Node.js (Latest LTS version recommended)
 - pnpm
-- Rust and wasm-pack (for WebAssembly compilation)
+- Rust (with the `wasm32-unknown-unknown` target), wasm-pack and an LLVM
+  `clang` with the WebAssembly target (libwebp is C; see
+  [`rust/wasm-libc`](rust/wasm-libc/README.md)). Only needed to rebuild the
+  committed `.wasm` files in `src/wasm/`.
 
 ## Getting Started
 
@@ -95,7 +102,8 @@ Visit [http://localhost:3000](http://localhost:3000) to see the application.
 ## Development Scripts
 
 - `pnpm dev` - Build WebAssembly and start development server
-- `pnpm wasm-build` - Build WebAssembly module only
+- `pnpm wasm-build` - Build the WebAssembly modules only (`src/wasm/`,
+  optimized with `wasm-opt` from the `binaryen` npm package)
 - `pnpm vercel-build` - Build for production deployment
 - `pnpm lint` / `pnpm typecheck` - ESLint and `tsc --noEmit`
 - `pnpm test` - Unit tests (Vitest, `src/**/*.test.ts(x)`)
@@ -108,22 +116,27 @@ Visit [http://localhost:3000](http://localhost:3000) to see the application.
 
 - **Unit**: Vitest covers the format registry, file detection, engine
   routing (`src/lib/convert.ts`), downloads/.zip naming and the service
-  worker registration. `cargo test` covers the Rust encoder.
+  worker registration. `cargo test --workspace` covers the Rust pipeline
+  (`rust/src/tests.rs` end to end, plus module tests).
 - **E2E**: Playwright converts the small fixtures in `e2e/fixtures` (JPG→PNG,
-  PNG→WebP, HEIC→JPG, SVG→PNG, MP4→WebM, MP4→MP3), checks single and .zip
+  PNG→WebP, HEIC→JPG, SVG→PNG, MP4→WebM, MP4→MP3/M4A, WAV→MP3), the
+  resize/crop tools, landing pages and locale redirects, sitemap/robots/
+  llms.txt, checks single and .zip
   downloads, themes, a phone viewport, lazy loading of the engines and
   offline use. Tests select elements by `data-testid` and ARIA roles, never
   by copy or route, so translations and layout changes don't break them.
 - **CI** (`.github/workflows/ci.yml`): lint, typecheck, Vitest; `cargo fmt`,
-  `clippy` and `cargo test`; `wasm-pack build` (fails if the committed
-  `src/wasm` bindings are out of date); `next build` + Playwright using the
+  `clippy` (native and wasm32) and `cargo test`; `pnpm wasm-build` with
+  clang for libwebp (fails if the committed `src/wasm` bindings are out of
+  date); `next build` + Playwright using the
   freshly built wasm. Dependabot groups npm, cargo and Actions updates.
 
 ## Offline & installable (PWA)
 
 `src/sw.ts` is compiled by [Serwist](https://serwist.pages.dev) into
 `public/sw.js` on `next build` (not in `next dev`). It precaches the app
-shell, the Rust/wasm encoder, icons and `public/offline.html`, and caches
+shell, both Rust/wasm modules (engine + SVG renderer), the SVG fonts,
+icons and `public/offline.html`, and caches
 ffmpeg.wasm the first time it's fetched — the app prefetches it as soon as a
 video is added (and warms it in the background when running as an installed
 app). When a new version is deployed, users get a "Reload" prompt instead of

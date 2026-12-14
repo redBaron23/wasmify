@@ -10,18 +10,24 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
 
 // PWA: src/sw.ts is compiled to public/sw.js at build time (webpack only).
 // The precache manifest holds the app shell (every /_next/static chunk,
-// including the Rust/wasm encoder) plus the icons and the offline page; the
+// including both Rust/wasm modules) plus icons, fonts and the offline page; the
 // ~31 MB ffmpeg core is cached at runtime instead (see src/sw.ts).
 const revisionOf = (file: string) =>
   createHash("md5").update(readFileSync(file)).digest("hex");
 
-// Public files to precache: icons and the offline fallback page (never the
-// ffmpeg folder). Listed by hand because `additionalPrecacheEntries`
+// Public files to precache: icons, the SVG fonts and the offline fallback
+// page (never the ffmpeg folder). Listed by hand because `additionalPrecacheEntries`
 // replaces Serwist's `globPublicPatterns`.
 const publicDir = join(process.cwd(), "public");
-const publicPrecache = readdirSync(publicDir)
-  .filter((f) => /\.(png|ico|svg)$/.test(f) || f === "offline.html")
-  .map((f) => ({ url: `/${f}`, revision: revisionOf(join(publicDir, f)) }));
+const publicPrecache = [
+  ...readdirSync(publicDir).filter(
+    (f) => /\.(png|ico|svg)$/.test(f) || f === "offline.html"
+  ),
+  // Fonts for SVG <text>, fetched by the image worker (src/workers).
+  ...readdirSync(join(publicDir, "fonts"))
+    .filter((f) => f.endsWith(".ttf"))
+    .map((f) => `fonts/${f}`),
+].map((f) => ({ url: `/${f}`, revision: revisionOf(join(publicDir, f)) }));
 
 const withSerwist = withSerwistInit({
   swSrc: "src/sw.ts",
@@ -40,7 +46,8 @@ const withSerwist = withSerwistInit({
       revision: process.env.VERCEL_GIT_COMMIT_SHA ?? Date.now().toString(36),
     })),
   ],
-  // The Rust/wasm encoder is ~1-2 MB; keep room for it to grow.
+  // The Rust/wasm engine (~3.4 MB) and the SVG renderer (~2.4 MB) are
+  // precached; keep room for them to grow.
   maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
 });
 
