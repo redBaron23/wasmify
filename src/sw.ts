@@ -28,7 +28,6 @@ const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: false,
   clientsClaim: true,
-  navigationPreload: true,
   disableDevLogs: true,
   runtimeCaching: [
     {
@@ -41,14 +40,18 @@ const serwist = new Serwist({
     },
     ...defaultCache,
   ],
-  fallbacks: {
-    entries: [
-      {
-        url: "/offline.html",
-        matcher: ({ request }) => request.destination === "document",
-      },
-    ],
-  },
+});
+
+// Offline fallback for pages that were never cached. (Serwist's `fallbacks`
+// option is not used: it only attaches to strategies created by the same
+// copy of `serwist`, and @serwist/next/worker's defaultCache may resolve to
+// another one under pnpm.)
+serwist.setCatchHandler(async ({ request }) => {
+  if (request.mode === "navigate" || request.destination === "document") {
+    const fallback = await serwist.matchPrecache("/offline.html");
+    if (fallback) return fallback;
+  }
+  return Response.error();
 });
 
 // Old ffmpeg versions are never requested again; drop them on activation.

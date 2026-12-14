@@ -153,6 +153,7 @@ export function Converter() {
         role: "region",
       })}
       id="converter"
+      data-testid="converter"
     >
       <input {...getInputProps({ "aria-label": "Choose files to convert" })} />
       <p className="sr-only" role="status" aria-live="polite">
@@ -167,6 +168,7 @@ export function Converter() {
             variant="ghost"
             size="sm"
             onClick={queue.clear}
+            data-testid="start-over"
             disabled={isRunning}
             className="shrink-0 text-muted-foreground"
           >
@@ -211,6 +213,7 @@ export function Converter() {
                   variant="outline"
                   size="sm"
                   onClick={open}
+                  data-testid="add-more"
                   disabled={isRunning}
                 >
                   <Plus />
@@ -281,6 +284,7 @@ export function Converter() {
                 variant="outline"
                 size="lg"
                 onClick={handleDownloadAll}
+                data-testid="download-ready"
                 disabled={isZipping || isRunning}
                 className="h-11 px-5"
               >
@@ -292,6 +296,7 @@ export function Converter() {
               <Button
                 size="lg"
                 onClick={handleDownloadAll}
+                data-testid="download-all"
                 disabled={isZipping}
                 className="h-11 px-6 text-[15px] shadow-lg shadow-primary/25"
               >
@@ -304,6 +309,7 @@ export function Converter() {
               <Button
                 size="lg"
                 onClick={handleConvert}
+                data-testid="convert-button"
                 disabled={
                   isRunning ||
                   items.some((i) => i.previewState === "loading")
@@ -361,6 +367,7 @@ function EmptyDropzone({
     <button
       type="button"
       onClick={onBrowse}
+      data-testid="dropzone"
       className={cn(
         "group relative flex w-full flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all duration-200 sm:py-16",
         "border-muted-foreground/20 bg-gradient-to-b from-primary/[0.03] to-transparent",

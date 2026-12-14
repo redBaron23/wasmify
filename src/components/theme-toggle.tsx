@@ -12,6 +12,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      data-testid="theme-toggle"
       aria-label="Toggle dark mode"
       title="Toggle dark mode"
     >

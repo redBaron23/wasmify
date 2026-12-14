@@ -49,6 +49,9 @@ export function FileItem({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -16, transition: { duration: 0.15 } }}
       transition={{ type: "spring", stiffness: 380, damping: 32 }}
+      data-testid="file-item"
+      data-status={stale ? "stale" : item.status}
+      data-kind={item.kind}
       className={cn(
         "group relative flex items-center gap-3 rounded-xl border bg-background/60 p-2.5 pr-2 sm:gap-4 sm:p-3",
         item.status === "error" && "border-destructive/40 bg-destructive/5"
@@ -148,7 +151,10 @@ export function FileItem({
           </div>
         )}
         {item.status === "error" && (
-          <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+          <p
+            className="mt-1 flex items-center gap-1 text-xs text-destructive"
+            data-testid="file-error"
+          >
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             {item.error}
           </p>
@@ -179,6 +185,7 @@ export function FileItem({
               variant="ghost"
               className="h-9 w-9"
               onClick={() => triggerDownload(item.result!.url, item.result!.name)}
+              data-testid="download-file"
               aria-label={`Download ${item.result.name}`}
               title="Download"
             >
@@ -191,6 +198,7 @@ export function FileItem({
           variant="ghost"
           className="h-9 w-9 text-muted-foreground hover:text-foreground"
           onClick={onRemove}
+          data-testid="remove-file"
           disabled={disabled}
           aria-label={`Remove ${item.file.name}`}
           title="Remove"

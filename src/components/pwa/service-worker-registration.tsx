@@ -35,6 +35,7 @@ export function ServiceWorkerRegistration() {
     const promptUpdate = (worker: ServiceWorker) => {
       toast("A new version of Wasmify is available", {
         id: UPDATE_TOAST_ID,
+        testId: "sw-update-toast",
         description: "Reload to get the latest improvements.",
         duration: Infinity,
         action: {

@@ -62,7 +62,11 @@ export function FormatSettings({
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   return (
-    <section aria-labelledby={`${id}-title`} className="space-y-4">
+    <section
+      aria-labelledby={`${id}-title`}
+      data-testid={`format-settings-${kind}`}
+      className="space-y-4"
+    >
       <h3
         id={`${id}-title`}
         className="flex items-center gap-2 text-sm font-medium"
