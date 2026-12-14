@@ -1,13 +1,17 @@
-import { convertImage, type ConversionSettings } from "./media-converter";
-import { convertVideo } from "./video-converter";
+import type { ConversionSettings as ImageVideoSettings } from "./media-converter";
+import type { AudioOptions } from "./audio-converter";
 import { getOutputFormats, type FileKind } from "./formats";
 
-export type { ConversionSettings };
+export type ConversionSettings = ImageVideoSettings & {
+  /** Audio-only outputs (audio files, or audio extracted from a video). */
+  audio?: AudioOptions;
+};
 
 /**
  * Converts `file` to `settings.format`, routing to the right engine:
- * ffmpeg.wasm for video/audio outputs (including animated GIF -> MP4/WebM),
- * the Rust/wasm image encoder for image outputs.
+ * ffmpeg.wasm for video outputs (including animated GIF -> MP4/WebM) and audio
+ * outputs, the Rust/wasm image encoder for image outputs. Each engine is
+ * imported on demand, so ffmpeg is only fetched for audio/video work.
  */
 export async function convertFile(
   file: File,
@@ -17,7 +21,14 @@ export async function convertFile(
 ): Promise<Blob> {
   const target = getOutputFormats(file, kind).find((f) => f.value === settings.format);
   const engine = target?.engine ?? kind;
-  return engine === "video"
-    ? convertVideo(file, settings, onProgress)
-    : convertImage(file, settings, onProgress);
+  if (engine === "audio") {
+    const { convertAudio } = await import("./audio-converter");
+    return convertAudio(file, settings, onProgress);
+  }
+  if (engine === "video") {
+    const { convertVideo } = await import("./video-converter");
+    return convertVideo(file, settings, onProgress);
+  }
+  const { convertImage } = await import("./media-converter");
+  return convertImage(file, settings, onProgress);
 }

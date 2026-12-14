@@ -32,6 +32,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { useConverterMessages } from "@/i18n/client";
 
 interface ToolProps {
   tools: ImageToolSettings;
@@ -57,6 +58,7 @@ export function CompressControl({
   qualityControl,
 }: ToolProps & { qualityControl: ReactNode }) {
   const id = useId();
+  const t = useConverterMessages().imageTools;
   const bySize = tools.compressMode === "size";
   return (
     <div className="space-y-3 rounded-xl border bg-background/60 p-3">
@@ -64,12 +66,12 @@ export function CompressControl({
         value={tools.compressMode}
         onValueChange={(v) => onChange({ compressMode: v as ImageToolSettings["compressMode"] })}
       >
-        <TabsList className="grid h-8 w-full grid-cols-2" aria-label="Compression">
+        <TabsList className="grid h-8 w-full grid-cols-2" aria-label={t.compression}>
           <TabsTrigger value="quality" disabled={disabled} className="text-xs">
-            Quality
+            {t.byQuality}
           </TabsTrigger>
           <TabsTrigger value="size" disabled={disabled} className="text-xs">
-            Target size
+            {t.bySize}
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -77,7 +79,7 @@ export function CompressControl({
       {bySize ? (
         <div className="space-y-2">
           <Label htmlFor={`${id}-size`} className="text-sm">
-            Max file size
+            {t.maxFileSize}
           </Label>
           <div className="flex items-center gap-2">
             <input
@@ -93,7 +95,7 @@ export function CompressControl({
             />
             <span className="text-sm text-muted-foreground">KB</span>
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Size presets">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.sizePresets}>
             {TARGET_SIZE_PRESETS_KB.map((kb) => (
               <button
                 key={kb}
@@ -111,10 +113,7 @@ export function CompressControl({
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Picks the best quality that fits. Very small targets may need a
-            smaller size too.
-          </p>
+          <p className="text-xs text-muted-foreground">{t.sizeHint}</p>
         </div>
       ) : (
         qualityControl
@@ -167,6 +166,7 @@ function IconToggle({
 /** Resize, crop, rotate/flip and metadata, applied to every image. */
 export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { lossy: boolean }) {
   const id = useId();
+  const t = useConverterMessages().imageTools;
   const [open, setOpen] = useState(false);
   const active = activeToolCount({ ...tools, compressMode: "quality" }, lossy);
   const rotate = (delta: number) => onChange({ rotate: (((tools.rotate + delta) % 360) + 360) % 360 });
@@ -175,10 +175,10 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex items-center gap-2">
-          Resize, crop & more
+          {t.more}
           {active > 0 && (
             <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary">
-              {active} on
+              {t.active(active)}
             </span>
           )}
         </span>
@@ -191,7 +191,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-resize`} className="text-xs">
-                Resize
+                {t.resize}
               </Label>
               <Select
                 value={tools.resize}
@@ -204,7 +204,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 <SelectContent>
                   {RESIZE_PRESETS.map((p) => (
                     <SelectItem key={p.value} value={p.value}>
-                      {p.label}
+                      {t.resizePresets[p.value] ?? p.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -212,7 +212,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-crop`} className="text-xs">
-                Crop
+                {t.crop}
               </Label>
               <Select
                 value={tools.crop}
@@ -225,7 +225,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 <SelectContent>
                   {CROP_PRESETS.map((p) => (
                     <SelectItem key={p.value} value={p.value}>
-                      {p.label}
+                      {t.cropPresets[p.value] ?? p.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -238,14 +238,14 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor={`${id}-w`} className="text-xs">
-                    Width (px)
+                    {t.width}
                   </Label>
                   <input
                     id={`${id}-w`}
                     type="number"
                     inputMode="numeric"
                     min={1}
-                    placeholder="Auto"
+                    placeholder={t.auto}
                     value={tools.width}
                     disabled={disabled}
                     onChange={(e) => onChange({ width: e.target.value })}
@@ -254,14 +254,14 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`${id}-h`} className="text-xs">
-                    Height (px)
+                    {t.height}
                   </Label>
                   <input
                     id={`${id}-h`}
                     type="number"
                     inputMode="numeric"
                     min={1}
-                    placeholder="Auto"
+                    placeholder={t.auto}
                     value={tools.height}
                     disabled={disabled}
                     onChange={(e) => onChange({ height: e.target.value })}
@@ -271,7 +271,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
               </div>
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor={`${id}-aspect`} className="text-xs font-normal text-muted-foreground">
-                  Keep aspect ratio (fit inside)
+                  {t.keepAspect}
                 </Label>
                 <Switch
                   id={`${id}-aspect`}
@@ -283,16 +283,16 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
             </div>
           )}
 
-          <ToolSection label="Rotate & flip">
-            <div className="flex gap-2" role="group" aria-label="Rotate and flip">
-              <IconToggle label="Rotate left" disabled={disabled} onClick={() => rotate(-90)}>
+          <ToolSection label={t.rotateFlip}>
+            <div className="flex gap-2" role="group" aria-label={t.rotateFlip}>
+              <IconToggle label={t.rotateLeft} disabled={disabled} onClick={() => rotate(-90)}>
                 <RotateCcw className="h-4 w-4" />
               </IconToggle>
-              <IconToggle label="Rotate right" disabled={disabled} onClick={() => rotate(90)}>
+              <IconToggle label={t.rotateRight} disabled={disabled} onClick={() => rotate(90)}>
                 <RotateCw className="h-4 w-4" />
               </IconToggle>
               <IconToggle
-                label="Flip horizontally"
+                label={t.flipH}
                 pressed={tools.flipHorizontal}
                 disabled={disabled}
                 onClick={() => onChange({ flipHorizontal: !tools.flipHorizontal })}
@@ -300,7 +300,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 <FlipHorizontal2 className="h-4 w-4" />
               </IconToggle>
               <IconToggle
-                label="Flip vertically"
+                label={t.flipV}
                 pressed={tools.flipVertical}
                 disabled={disabled}
                 onClick={() => onChange({ flipVertical: !tools.flipVertical })}
@@ -310,14 +310,14 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
             </div>
             {tools.rotate !== 0 && (
               <p className="text-xs text-muted-foreground" aria-live="polite">
-                Rotated {tools.rotate}° clockwise ·{" "}
+                {t.rotated(tools.rotate)} ·{" "}
                 <button
                   type="button"
                   className="underline underline-offset-2 hover:text-foreground"
                   onClick={() => onChange({ rotate: 0 })}
                   disabled={disabled}
                 >
-                  reset
+                  {t.reset}
                 </button>
               </p>
             )}
@@ -326,10 +326,10 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
           <div className="flex items-center justify-between gap-4">
             <div>
               <Label htmlFor={`${id}-meta`} className="text-sm">
-                Remove metadata
+                {t.removeMetadata}
               </Label>
               <p className="text-xs text-muted-foreground">
-                Strips EXIF: GPS location, camera, dates
+                {t.removeMetadataHint}
               </p>
             </div>
             <Switch

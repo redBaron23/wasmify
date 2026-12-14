@@ -1,13 +1,16 @@
+"use client";
+
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const STEPS = ["Add files", "Choose format", "Download"];
+import { useConverterMessages } from "@/i18n/client";
 
 export function Stepper({ current }: { current: number }) {
+  const t = useConverterMessages();
+  const STEPS = t.steps;
   return (
     <ol
       className="flex items-center gap-2 sm:gap-3 text-sm"
-      aria-label="Conversion progress"
+      aria-label={t.progress}
     >
       {STEPS.map((label, index) => {
         const done = index < current;
@@ -28,7 +31,7 @@ export function Stepper({ current }: { current: number }) {
               )}
             >
               {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
-              <span className="sr-only">{done ? " (completed)" : ""}</span>
+              <span className="sr-only">{done ? t.completed : ""}</span>
             </span>
             <span
               className={cn(

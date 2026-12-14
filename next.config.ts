@@ -5,6 +5,11 @@ import type { NextConfig } from "next";
 // @ffmpeg/ffmpeg 0.12.x, whose worker is created with a dynamic
 // `new URL(classWorkerURL, import.meta.url)` that Turbopack fails to resolve.
 const nextConfig: NextConfig = {
+  experimental: {
+    // The root layout lives under app/[lang], so unmatched URLs need a
+    // standalone 404 document (app/global-not-found.tsx).
+    globalNotFound: true,
+  },
   webpack: (config, { isServer }) => {
     config.experiments = {
       asyncWebAssembly: true,
