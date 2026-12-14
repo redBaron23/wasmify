@@ -4,10 +4,14 @@ A modern web application that leverages WebAssembly for high-performance image a
 
 ## Features
 
-- Browser-based image processing using WebAssembly (PNG, JPEG, WebP, GIF)
-- HEIC/HEIF input support — convert iPhone photos straight in the browser
-- Browser-based video conversion (MP4, WebM, MOV) via ffmpeg.wasm, with
-  control over resolution, frame rate, quality, and audio
+- Browser-based image conversion using Rust/WebAssembly
+  - Input: JPG/JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO, SVG (rasterized), HEIC/HEIF
+  - Output: JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO
+- Browser-based video conversion via ffmpeg.wasm (single-threaded core, no
+  special COOP/COEP headers needed), with control over resolution, frame
+  rate, quality, and audio
+  - Input: MP4, WebM, MOV, AVI, MKV, animated GIF
+  - Output: MP4 (H.264/AAC), WebM (VP8/Opus), MOV, animated GIF, MP3 (audio only)
 - Modern UI built with shadcn/ui components
 - Dark/Light theme support
 - Drag and drop file uploads
@@ -16,8 +20,10 @@ A modern web application that leverages WebAssembly for high-performance image a
 ## Tech Stack
 
 - Next.js 15
-- Rust (WebAssembly) for image conversion
-- ffmpeg.wasm for video conversion
+- Rust (WebAssembly, `image` crate) for image conversion, run in a Web Worker
+- ffmpeg.wasm for video conversion — the worker and core are copied to
+  `public/ffmpeg` by `scripts/copy-ffmpeg-assets.mjs` (runs on `postinstall`,
+  `dev` and `build`)
 - heic2any for HEIC/HEIF decoding
 - shadcn/ui components
 - TailwindCSS

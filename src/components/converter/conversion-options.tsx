@@ -11,9 +11,16 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Sparkles, Gauge, Frame } from "lucide-react";
 import { useState } from "react";
+import {
+  IMAGE_OUTPUT_FORMATS,
+  VIDEO_OUTPUT_FORMATS,
+  type OutputFormat,
+} from "@/lib/formats";
 
 interface ConversionOptionsProps {
   type: "video" | "image";
+  /** Output formats to offer; defaults to the standard list for `type`. */
+  formats?: OutputFormat[];
   onOptionsChange: (options: object) => void;
   defaultValues: {
     format?: string;
@@ -26,18 +33,8 @@ interface ConversionOptionsProps {
 }
 
 const formatOptions = {
-  video: [
-    { value: "mp4", label: "MP4", description: "Recommended" },
-    { value: "webm", label: "WebM", description: "Better Compression" },
-    { value: "mov", label: "MOV", description: "High Quality" },
-  ],
-  image: [
-    { value: "webp", label: "WebP", description: "Recommended" },
-    { value: "png", label: "PNG", description: "Lossless" },
-    { value: "jpg", label: "JPG", description: "Smaller Size" },
-    { value: "gif", label: "GIF", description: "Animations" },
-    // { value: "avif", label: "AVIF", description: "Next-Gen" },
-  ],
+  video: VIDEO_OUTPUT_FORMATS,
+  image: IMAGE_OUTPUT_FORMATS,
 };
 
 const defaultFormats = {
@@ -47,6 +44,7 @@ const defaultFormats = {
 
 export function ConversionOptions({
   type,
+  formats,
   onOptionsChange,
   defaultValues,
   isSelectDisabled,
@@ -118,7 +116,7 @@ export function ConversionOptions({
           <SelectValue placeholder="Select a format" />
         </SelectTrigger>
         <SelectContent>
-          {formatOptions[type].map((format) => (
+          {(formats ?? formatOptions[type]).map((format) => (
             <SelectItem key={format.value} value={format.value}>
               <div className="flex items-center justify-between w-full gap-1">
                 <span>{format.label}</span>
