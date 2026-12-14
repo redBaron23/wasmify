@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { MAGIC, convertOne } from "./helpers";
 
-// ffmpeg.wasm: ~31 MB download + compile, then a 1 s clip.
+// ffmpeg.wasm (video and audio): ~31 MB download + compile, then a short clip.
 test.describe.configure({ timeout: 120_000 });
 
 test("converts MP4 to WebM", async ({ page }) => {
@@ -12,6 +12,12 @@ test("converts MP4 to WebM", async ({ page }) => {
 
 test("extracts MP3 audio from MP4", async ({ page }) => {
   const { download, bytes } = await convertOne(page, "sample.mp4", "video", "mp3", 90_000);
+  expect(download.suggestedFilename()).toBe("sample.mp3");
+  expect(MAGIC.mp3(bytes)).toBe(true);
+});
+
+test("converts WAV audio to MP3", async ({ page }) => {
+  const { download, bytes } = await convertOne(page, "sample.wav", "audio", "mp3", 90_000);
   expect(download.suggestedFilename()).toBe("sample.mp3");
   expect(MAGIC.mp3(bytes)).toBe(true);
 });

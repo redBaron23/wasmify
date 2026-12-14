@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
 import { FFMPEG_BASE_PATH } from "./scripts/ffmpeg-version.mjs";
+import { LOCALES } from "./src/i18n/config";
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
@@ -32,11 +33,12 @@ const withSerwist = withSerwistInit({
   disable: process.env.NODE_ENV === "development",
   additionalPrecacheEntries: [
     ...publicPrecache,
-    // "/" is prerendered; revisioned per deploy so the shell is refreshed.
-    {
-      url: "/",
+    // The prerendered home page of each locale ("/" itself is a redirect,
+    // handled offline in src/sw.ts); revisioned per deploy.
+    ...LOCALES.map((locale) => ({
+      url: `/${locale}`,
       revision: process.env.VERCEL_GIT_COMMIT_SHA ?? Date.now().toString(36),
-    },
+    })),
   ],
   // The Rust/wasm encoder is ~1-2 MB; keep room for it to grow.
   maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
@@ -47,6 +49,12 @@ const withSerwist = withSerwistInit({
 // @ffmpeg/ffmpeg 0.12.x, whose worker is created with a dynamic
 // `new URL(classWorkerURL, import.meta.url)` that Turbopack fails to resolve.
 const nextConfig: NextConfig = {
+  experimental: {
+    // The root layout lives under app/[lang], so unmatched URLs need a
+    // standalone 404 document (app/global-not-found.tsx).
+    globalNotFound: true,
+  },
+
   env: {
     // Versioned folder under public/ffmpeg (scripts/copy-ffmpeg-assets.mjs).
     NEXT_PUBLIC_FFMPEG_BASE_PATH: FFMPEG_BASE_PATH,

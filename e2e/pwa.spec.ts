@@ -85,6 +85,14 @@ test("works offline: video once ffmpeg was cached", async ({ page, context }) =>
   expect(MAGIC.mp3(bytes)).toBe(true);
 });
 
+test("opens / offline in the browser's language", async ({ page, context }) => {
+  await installApp(page);
+  await context.setOffline(true);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByTestId("converter")).toBeVisible();
+});
+
 test("shows the offline page for pages never visited", async ({ page, context }) => {
   await installApp(page);
   await context.setOffline(true);

@@ -27,7 +27,7 @@ export async function addFiles(page: Page, ...names: string[]) {
 }
 
 /** Picks the output format for a group ("image" or "video"). */
-export async function chooseFormat(page: Page, kind: "image" | "video", id: string) {
+export async function chooseFormat(page: Page, kind: "image" | "video" | "audio", id: string) {
   const option = page
     .getByTestId(`format-settings-${kind}`)
     .locator(`[role="radio"][value="${id}"]`);
@@ -73,7 +73,7 @@ export const MAGIC = {
 export async function convertOne(
   page: Page,
   input: string,
-  kind: "image" | "video",
+  kind: "image" | "video" | "audio",
   format: string,
   timeout?: number
 ) {

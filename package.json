@@ -10,7 +10,7 @@
     "dev": "node scripts/copy-ffmpeg-assets.mjs && pnpm run wasm-build && next dev --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:rust": "cd rust && cargo test",

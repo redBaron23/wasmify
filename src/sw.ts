@@ -2,17 +2,20 @@
 // Service worker, compiled by @serwist/next to public/sw.js (production only).
 //
 // - Precache: the app shell (Next.js static chunks, CSS, fonts, the Rust/wasm
-//   image encoder and its worker), icons, "/" and public/offline.html.
+//   image encoder and its worker), icons, each locale's home page (/en, /es)
+//   and public/offline.html.
 // - ffmpeg.wasm (public/ffmpeg/<version>/, ~31 MB) is cached on first use —
 //   the app prefetches it as soon as a video is added — with CacheFirst: the
 //   folder is versioned, so a cached copy never goes stale.
 // - Navigations are NetworkFirst (defaultCache) and fall back to the cached
-//   page, then to /offline.html.
+//   page, then to /offline.html. Offline, "/" (normally a language redirect
+//   done by src/proxy.ts) redirects to the browser language's home page.
 // - A new version waits until the page asks it to take over (SKIP_WAITING),
 //   so the UI can offer "Reload to update" instead of swapping mid-conversion.
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { CacheFirst, CacheableResponsePlugin, Serwist } from "serwist";
+import { negotiateLocale } from "@/i18n/config";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -48,6 +51,10 @@ const serwist = new Serwist({
 // another one under pnpm.)
 serwist.setCatchHandler(async ({ request }) => {
   if (request.mode === "navigate" || request.destination === "document") {
+    if (new URL(request.url).pathname === "/") {
+      const locale = negotiateLocale(self.navigator.languages.join(","));
+      return Response.redirect(`/${locale}`, 302);
+    }
     const fallback = await serwist.matchPrecache("/offline.html");
     if (fallback) return fallback;
   }

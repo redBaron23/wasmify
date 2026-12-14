@@ -9,11 +9,13 @@ import {
   Film,
   ImageIcon,
   Loader2,
+  Music,
   RefreshCw,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useConverterMessages } from "@/i18n/client";
 import { formatBytes, triggerDownload } from "./download";
 import type { QueueItem } from "./use-conversion-queue";
 
@@ -24,6 +26,18 @@ interface FileItemProps {
   disabled: boolean;
   onRemove: () => void;
   onPreviewError: () => void;
+  onDuration?: (seconds: number) => void;
+}
+
+const KIND_ICONS = { image: ImageIcon, video: Film, audio: Music } as const;
+
+/** 75 → "1:15", 3725 → "1:02:05". */
+export function formatDuration(seconds: number) {
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
 export function FileItem({
@@ -33,14 +47,19 @@ export function FileItem({
   disabled,
   onRemove,
   onPreviewError,
+  onDuration,
 }: FileItemProps) {
-  const KindIcon = item.kind === "video" ? Film : ImageIcon;
+  const t = useConverterMessages();
+  const KindIcon = KIND_ICONS[item.kind];
   const done = item.status === "done" && !stale;
   const resultSize = item.result?.blob.size;
   const delta =
     done && resultSize !== undefined
       ? Math.round(((resultSize - item.file.size) / item.file.size) * 100)
       : null;
+  const resultIsAudio = done && !!item.result?.blob.type.startsWith("audio/");
+  const reportDuration = (e: React.SyntheticEvent<HTMLMediaElement>) =>
+    onDuration?.(e.currentTarget.duration);
 
   return (
     <motion.li
@@ -68,8 +87,22 @@ export function FileItem({
               preload="metadata"
               aria-hidden
               onError={onPreviewError}
+              onLoadedMetadata={reportDuration}
               className="h-full w-full object-cover"
             />
+          ) : item.kind === "audio" ? (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
+              <Music className="h-6 w-6" />
+              {/* Reads the duration only; formats the browser can't decode
+                  (WMA, some AIFF) simply show no duration. */}
+              <audio
+                src={item.previewUrl}
+                preload="metadata"
+                aria-hidden
+                className="hidden"
+                onLoadedMetadata={reportDuration}
+              />
+            </div>
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -82,7 +115,7 @@ export function FileItem({
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
             {item.previewState === "loading" ? (
-              <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading preview" />
+              <Loader2 className="h-5 w-5 animate-spin" aria-label={t.loadingPreview} />
             ) : (
               <KindIcon className="h-6 w-6" />
             )}
@@ -103,7 +136,12 @@ export function FileItem({
         <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <span className="font-medium uppercase">{item.formatLabel}</span>
           <span>{formatBytes(item.file.size)}</span>
-          <ArrowRight className="h-3 w-3" aria-label="to" />
+          {item.duration !== undefined && (
+            <span className="tabular-nums" title={t.duration}>
+              · {formatDuration(item.duration)}
+            </span>
+          )}
+          <ArrowRight className="h-3 w-3" aria-label={t.to} />
           <span className="font-medium uppercase text-foreground">
             {targetLabel}
           </span>
@@ -132,7 +170,7 @@ export function FileItem({
             <div
               className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/15"
               role="progressbar"
-              aria-label={`Converting ${item.file.name}`}
+              aria-label={t.convertingFile(item.file.name)}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={item.progress}
@@ -150,6 +188,16 @@ export function FileItem({
             </span>
           </div>
         )}
+        {resultIsAudio && item.result && (
+          <audio
+            key={item.result.url}
+            src={item.result.url}
+            controls
+            preload="metadata"
+            aria-label={`Play ${item.result.name}`}
+            className="mt-2 h-8 w-full max-w-xs"
+          />
+        )}
         {item.status === "error" && (
           <p
             className="mt-1 flex items-center gap-1 text-xs text-destructive"
@@ -162,7 +210,7 @@ export function FileItem({
         {stale && item.status !== "converting" && (
           <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
             <RefreshCw className="h-3 w-3 shrink-0" />
-            Settings changed — convert again to apply
+            {t.stale}
           </p>
         )}
       </div>
@@ -171,7 +219,7 @@ export function FileItem({
       <div className="flex shrink-0 items-center gap-1">
         {item.status === "queued" && !stale && (
           <span className="hidden text-xs text-muted-foreground sm:inline">
-            Ready
+            {t.queued}
           </span>
         )}
         {done && item.result && (
@@ -186,8 +234,8 @@ export function FileItem({
               className="h-9 w-9"
               onClick={() => triggerDownload(item.result!.url, item.result!.name)}
               data-testid="download-file"
-              aria-label={`Download ${item.result.name}`}
-              title="Download"
+              aria-label={t.downloadName(item.result.name)}
+              title={t.download}
             >
               <Download />
             </Button>
@@ -200,8 +248,8 @@ export function FileItem({
           onClick={onRemove}
           data-testid="remove-file"
           disabled={disabled}
-          aria-label={`Remove ${item.file.name}`}
-          title="Remove"
+          aria-label={t.removeName(item.file.name)}
+          title={t.remove}
         >
           <X />
         </Button>

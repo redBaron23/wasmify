@@ -3,9 +3,11 @@ import { fakeFile } from "@/test/files";
 
 const convertImage = vi.fn(async () => new Blob(["image"]));
 const convertVideo = vi.fn(async () => new Blob(["video"]));
+const convertAudio = vi.fn(async () => new Blob(["audio"]));
 
 vi.mock("./media-converter", () => ({ convertImage }));
 vi.mock("./video-converter", () => ({ convertVideo }));
+vi.mock("./audio-converter", () => ({ convertAudio }));
 
 const { convertFile } = await import("./convert");
 
@@ -15,6 +17,7 @@ describe("convertFile routing", () => {
   beforeEach(() => {
     convertImage.mockClear();
     convertVideo.mockClear();
+    convertAudio.mockClear();
   });
 
   it.each([
@@ -29,11 +32,11 @@ describe("convertFile routing", () => {
     await convertFile(file, kind, settings, onProgress);
     expect(convertImage).toHaveBeenCalledWith(file, settings, onProgress);
     expect(convertVideo).not.toHaveBeenCalled();
+    expect(convertAudio).not.toHaveBeenCalled();
   });
 
   it.each([
     ["clip.mp4", "video", "webm"],
-    ["clip.mp4", "video", "mp3"],
     ["clip.mov", "video", "gif"],
     // Animated GIF -> video is an image input handled by ffmpeg.
     ["anim.gif", "image", "mp4"],
@@ -42,6 +45,21 @@ describe("convertFile routing", () => {
     const file = fakeFile(name);
     await convertFile(file, kind, { format, quality: 75 }, onProgress);
     expect(convertVideo).toHaveBeenCalledOnce();
+    expect(convertImage).not.toHaveBeenCalled();
+    expect(convertAudio).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    // Audio extracted from a video…
+    ["clip.mp4", "video", "mp3"],
+    ["clip.mkv", "video", "flac"],
+    // …and audio files.
+    ["song.wav", "audio", "mp3"],
+    ["song.flac", "audio", "opus"],
+  ] as const)("%s (%s) -> %s uses the audio engine", async (name, kind, format) => {
+    await convertFile(fakeFile(name), kind, { format, quality: 75 }, onProgress);
+    expect(convertAudio).toHaveBeenCalledOnce();
+    expect(convertVideo).not.toHaveBeenCalled();
     expect(convertImage).not.toHaveBeenCalled();
   });
 

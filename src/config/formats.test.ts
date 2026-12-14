@@ -53,6 +53,9 @@ describe("findInputFormat", () => {
     ["a.mov", "mov"],
     ["a.avi", "avi"],
     ["a.mkv", "mkv"],
+    ["song.mp3", "mp3"],
+    ["song.WAV", "wav"],
+    ["song.flac", "flac"],
   ])("detects %s by extension as %s", (name, id) => {
     expect(findInputFormat(fakeFile(name))?.id).toBe(id);
   });

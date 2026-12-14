@@ -25,3 +25,15 @@ test("rejects unsupported files", async ({ page }) => {
     .setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
   await expect(page.getByTestId("file-item")).toHaveCount(0);
 });
+
+test.describe("Spanish UI", () => {
+  test.use({ locale: "es-AR" });
+
+  test("converts on the localized page", async ({ page }) => {
+    // "/" redirects to /es for Spanish browsers; selectors don't depend on copy.
+    const { download, bytes } = await convertOne(page, "sample.jpg", "image", "webp");
+    await expect(page).toHaveURL(/\/es$/);
+    expect(download.suggestedFilename()).toBe("sample.webp");
+    expect(MAGIC.webp(bytes)).toBe(true);
+  });
+});

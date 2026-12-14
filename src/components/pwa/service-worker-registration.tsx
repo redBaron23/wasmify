@@ -3,9 +3,29 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { toast } from "sonner";
+import { useLocale } from "@/i18n/client";
+import type { Locale } from "@/i18n/config";
 
 const SW_URL = "/sw.js";
 const UPDATE_TOAST_ID = "sw-update";
+
+const MESSAGES: Record<
+  Locale,
+  { update: string; updateHint: string; reload: string; offline: string }
+> = {
+  en: {
+    update: "A new version of Wasmify is available",
+    updateHint: "Reload to get the latest improvements.",
+    reload: "Reload",
+    offline: "Offline · conversions still run on your device",
+  },
+  es: {
+    update: "Hay una nueva versión de Wasmify",
+    updateHint: "Recargá para obtener las últimas mejoras.",
+    reload: "Recargar",
+    offline: "Sin conexión · las conversiones siguen funcionando en tu dispositivo",
+  },
+};
 
 /**
  * Registers the service worker (src/sw.ts → public/sw.js, production builds
@@ -18,6 +38,7 @@ const UPDATE_TOAST_ID = "sw-update";
  */
 export function ServiceWorkerRegistration() {
   const offline = useOffline();
+  const t = MESSAGES[useLocale()] ?? MESSAGES.en;
 
   useEffect(() => {
     if (
@@ -33,13 +54,13 @@ export function ServiceWorkerRegistration() {
     let registration: ServiceWorkerRegistration | undefined;
 
     const promptUpdate = (worker: ServiceWorker) => {
-      toast("A new version of Wasmify is available", {
+      toast(t.update, {
         id: UPDATE_TOAST_ID,
         testId: "sw-update-toast",
-        description: "Reload to get the latest improvements.",
+        description: t.updateHint,
         duration: Infinity,
         action: {
-          label: "Reload",
+          label: t.reload,
           onClick: () => worker.postMessage({ type: "SKIP_WAITING" }),
         },
       });
@@ -81,6 +102,8 @@ export function ServiceWorkerRegistration() {
       sw.removeEventListener("controllerchange", onControllerChange);
       document.removeEventListener("visibilitychange", checkForUpdate);
     };
+    // Registers once; the toast copy is read when an update shows up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!offline) return null;
@@ -91,7 +114,7 @@ export function ServiceWorkerRegistration() {
       className="fixed bottom-4 left-4 z-[60] flex items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-lg backdrop-blur"
     >
       <WifiOff className="h-3.5 w-3.5" aria-hidden />
-      Offline · conversions still run on your device
+      {t.offline}
     </div>
   );
 }

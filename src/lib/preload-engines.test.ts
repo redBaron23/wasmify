@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const preloadFFmpeg = vi.fn();
 const preloadImageEngine = vi.fn();
-vi.mock("./video-converter", () => ({ preloadFFmpeg }));
+vi.mock("./ffmpeg", () => ({ preloadFFmpeg }));
 vi.mock("./media-converter", () => ({ preloadImageEngine }));
 
 const { preloadEngines } = await import("./preload-engines");
@@ -26,6 +26,12 @@ describe("preloadEngines", () => {
     await flush();
     expect(preloadFFmpeg).toHaveBeenCalledOnce();
     expect(preloadImageEngine).not.toHaveBeenCalled();
+  });
+
+  it("loads ffmpeg for audio", async () => {
+    preloadEngines(["audio"]);
+    await flush();
+    expect(preloadFFmpeg).toHaveBeenCalledOnce();
   });
 
   it("does nothing for no files", async () => {
