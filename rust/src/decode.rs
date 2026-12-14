@@ -59,7 +59,13 @@ fn is_heif(bytes: &[u8]) -> bool {
 fn compatible_brands(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
     let size = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
     let end = size.min(bytes.len());
-    bytes.get(16..end).unwrap_or_default().chunks_exact(4)
+    bytes
+        .get(16..end)
+        .unwrap_or_default()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| b.as_slice())
 }
 
 fn is_svg(bytes: &[u8]) -> bool {
