@@ -13,4 +13,4 @@ crate-type = ["cdylib", "rlib"]
 wasm-bindgen = "0.2.130"
 console_error_panic_hook = "0.1.7"
 # No system fonts in the browser: fonts are registered from JS on demand.
-resvg = { version = "0.51", default-features = false, features = ["fontdb", "raster-images"] }
+resvg = { version = "0.51.0", default-features = false, features = ["fontdb", "raster-images"] }

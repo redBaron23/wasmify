@@ -1,22 +1,28 @@
-"use client";
+"use client"
 
-import * as React from "react";
-import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
+import * as React from "react"
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui"
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils"
 
-const RadioGroup = React.forwardRef<
-  React.ElementRef<typeof RadioGroupPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Root>
->(({ className, ...props }, ref) => (
-  <RadioGroupPrimitive.Root
-    className={cn("grid gap-2", className)}
-    {...props}
-    ref={ref}
-  />
-));
-RadioGroup.displayName = RadioGroupPrimitive.Root.displayName;
+function RadioGroup({
+  className,
+  ...props
+}: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+  return (
+    <RadioGroupPrimitive.Root
+      data-slot="radio-group"
+      className={cn("grid gap-2", className)}
+      {...props}
+    />
+  )
+}
 
-const RadioGroupItem = RadioGroupPrimitive.Item;
+// Unstyled on purpose: callers render the format "cards" themselves.
+function RadioGroupItem({
+  ...props
+}: React.ComponentProps<typeof RadioGroupPrimitive.Item>) {
+  return <RadioGroupPrimitive.Item data-slot="radio-group-item" {...props} />
+}
 
-export { RadioGroup, RadioGroupItem };
+export { RadioGroup, RadioGroupItem }

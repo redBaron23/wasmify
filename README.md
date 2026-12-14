@@ -1,6 +1,6 @@
 # Wasmify - WebAssembly Image & Video Processing
 
-A modern web application that leverages WebAssembly for high-performance image and video processing, built with Next.js 15, Rust, and ffmpeg.wasm.
+A modern web application that leverages WebAssembly for high-performance image and video processing, built with Next.js 16, Rust, and ffmpeg.wasm.
 
 ## Features
 
@@ -48,7 +48,7 @@ format picker, validation, "Supported formats" section and the engines
 
 ## Tech Stack
 
-- Next.js 15
+- Next.js 16 (App Router, webpack build) and React 19
 - Rust (WebAssembly) for every image step, run in a Web Worker — see
   [`rust/README.md`](rust/README.md): `image` crate, libwebp, rav1e (AVIF),
   `heic-decoder` (pure-Rust HEIC) and resvg (SVG, lazily loaded)
@@ -56,16 +56,16 @@ format picker, validation, "Supported formats" section and the engines
   `public/ffmpeg/<version>` by `scripts/copy-ffmpeg-assets.mjs` (runs on `postinstall`,
   `dev` and `build`)
 - shadcn/ui components
-- TailwindCSS
+- Tailwind CSS 4 (CSS-first config in `src/app/globals.css`, no `tailwind.config`)
 - TypeScript
-- Framer Motion for animations
+- Motion (`motion/react`) for animations
 
 ## Prerequisites
 
 Make sure you have the following installed:
 
-- Node.js (Latest LTS version recommended)
-- pnpm
+- Node.js 26 LTS (see `.nvmrc`)
+- pnpm 12 (pinned in `packageManager`; `corepack enable` picks it up)
 - Rust (with the `wasm32-unknown-unknown` target), wasm-pack and an LLVM
   `clang` with the WebAssembly target (libwebp is C; see
   [`rust/wasm-libc`](rust/wasm-libc/README.md)). Only needed to rebuild the

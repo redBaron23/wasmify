@@ -125,12 +125,12 @@ export function FormatSettings({
               value={format.id}
               aria-label={`${format.label} — ${description}`}
               className={cn(
-                "relative flex flex-col items-start rounded-xl border bg-background p-3 text-left outline-none transition-all",
-                "hover:border-primary/50 hover:bg-primary/[0.03]",
+                "relative flex flex-col items-start rounded-xl border bg-background p-3 text-left outline-hidden transition-all",
+                "hover:border-primary/50 hover:bg-primary/3",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 "disabled:cursor-not-allowed disabled:opacity-60",
                 checked &&
-                  "border-primary bg-primary/[0.06] shadow-sm shadow-primary/10 ring-1 ring-primary"
+                  "border-primary bg-primary/6 shadow-xs shadow-primary/10 ring-1 ring-primary"
               )}
             >
               <span className="flex w-full items-center justify-between gap-2">
@@ -188,7 +188,7 @@ export function FormatSettings({
 
       {isVideoEngine && (
         <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
-          <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             {t.advancedVideo}
             <ChevronDown
               className={cn(
@@ -322,7 +322,7 @@ function OptionSelect({
 }
 
 const timeInputClass =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm tabular-nums shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm tabular-nums shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 function AudioOptions({
   id,
@@ -360,7 +360,7 @@ function AudioOptions({
         </div>
       )}
       <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
           {t.audioOptions}
           <ChevronDown
             className={cn(

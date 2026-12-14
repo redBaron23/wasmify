@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import {
   AlertCircle,
   ArrowRight,
@@ -91,7 +91,7 @@ export function FileItem({
               className="h-full w-full object-cover"
             />
           ) : item.kind === "audio" ? (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
+            <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-primary/15 to-primary/5 text-primary">
               <Music className="h-6 w-6" />
               {/* Reads the duration only; formats the browser can't decode
                   (WMA, some AIFF) simply show no duration. */}

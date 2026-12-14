@@ -67,10 +67,10 @@ export function PairPage({ locale, pair }: { locale: Locale; pair: ConversionPai
       <section className="container max-w-5xl pb-12 pt-6 sm:pb-16 sm:pt-10">
         <Breadcrumbs items={crumbs} label="Breadcrumb" />
         <div className="mt-6 max-w-3xl">
-          <h1 className="text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl md:text-5xl">
+          <h1 className="text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl sm:leading-10 md:text-5xl md:leading-none">
             {c.h1}
           </h1>
-          <p className="mt-4 text-pretty leading-relaxed text-muted-foreground sm:text-lg">{c.intro}</p>
+          <p className="mt-4 text-pretty leading-relaxed text-muted-foreground sm:text-lg sm:leading-7">{c.intro}</p>
         </div>
         <div className="mt-8">
           <Converter preset={{ kind: pair.kind, format: pair.to.id, fromLabel: A }} />
@@ -114,7 +114,7 @@ export function PairPage({ locale, pair }: { locale: Locale; pair: ConversionPai
       <div className="container max-w-5xl space-y-14 py-14 sm:py-16">
         <div className="grid gap-4 md:grid-cols-2">
           {c.about.map((f) => (
-            <section key={f.label} aria-labelledby={`about-${f.label}`} className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+            <section key={f.label} aria-labelledby={`about-${f.label}`} className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
               <h2 id={`about-${f.label}`} className="text-xl font-semibold tracking-tight">
                 {t.aboutTitle(f.label)}
               </h2>
@@ -143,7 +143,7 @@ export function PairPage({ locale, pair }: { locale: Locale; pair: ConversionPai
           <h2 id="compare-title" className="text-2xl font-semibold tracking-tight">
             {t.compareTitle(A, B)}
           </h2>
-          <div className="mt-5 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+          <div className="mt-5 overflow-x-auto rounded-2xl border bg-card shadow-xs">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>

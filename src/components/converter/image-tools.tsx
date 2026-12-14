@@ -1,10 +1,12 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+// lucide 1.x names these by axis: the old FlipHorizontal2 (mirror across a
+// vertical axis) is now CaretsToAxisDashedVertical, and vice versa.
 import {
+  CaretsToAxisDashedHorizontal,
+  CaretsToAxisDashedVertical,
   ChevronDown,
-  FlipHorizontal2,
-  FlipVertical2,
   RotateCcw,
   RotateCw,
 } from "lucide-react";
@@ -41,7 +43,7 @@ interface ToolProps {
 }
 
 const inputClass =
-  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm tabular-nums shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm tabular-nums shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 function formatKb(kb: number) {
   return kb >= 1000 ? `${kb / 1000} MB` : `${kb} KB`;
@@ -105,7 +107,7 @@ export function CompressControl({
                 aria-pressed={tools.targetSizeKb === kb}
                 className={cn(
                   "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-                  "hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                  "hover:border-primary/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                   tools.targetSizeKb === kb && "border-primary bg-primary/10 text-primary"
                 )}
               >
@@ -154,7 +156,7 @@ function IconToggle({
       onClick={onClick}
       className={cn(
         "flex h-9 flex-1 items-center justify-center rounded-md border bg-background transition-colors",
-        "hover:border-primary/50 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "hover:border-primary/50 hover:bg-primary/3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         pressed && "border-primary bg-primary/10 text-primary"
       )}
     >
@@ -175,7 +177,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger
         data-testid="image-tools-toggle"
-        className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex items-center gap-2">
           {t.more}
           {active > 0 && (
@@ -309,7 +311,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 disabled={disabled}
                 onClick={() => onChange({ flipHorizontal: !tools.flipHorizontal })}
               >
-                <FlipHorizontal2 className="h-4 w-4" />
+                <CaretsToAxisDashedVertical className="h-4 w-4" />
               </IconToggle>
               <IconToggle
                 label={t.flipV}
@@ -317,7 +319,7 @@ export function ImageTools({ tools, disabled, onChange, lossy }: ToolProps & { l
                 disabled={disabled}
                 onClick={() => onChange({ flipVertical: !tools.flipVertical })}
               >
-                <FlipVertical2 className="h-4 w-4" />
+                <CaretsToAxisDashedHorizontal className="h-4 w-4" />
               </IconToggle>
             </div>
             {tools.rotate !== 0 && (

@@ -68,16 +68,16 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       {/* Hero + converter */}
       <section className="container max-w-5xl pb-16 pt-6 sm:pb-24 sm:pt-16">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="inline-flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
+          <p className="inline-flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs backdrop-blur-sm">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
             </span>
             {t.badge}
           </p>
-          <h1 className="mt-4 text-balance text-[2rem] font-semibold leading-[1.1] tracking-tight sm:mt-5 sm:text-5xl md:text-6xl">
+          <h1 className="mt-4 text-balance text-[2rem] font-semibold leading-[1.1] tracking-tight sm:mt-5 sm:text-5xl sm:leading-none md:text-6xl">
             {t.h1a}{" "}
-            <span className="bg-gradient-to-r from-primary to-fuchsia-500 bg-clip-text text-transparent">
+            <span className="bg-linear-to-r from-primary to-fuchsia-500 bg-clip-text text-transparent">
               {t.h1b}
             </span>
           </h1>
@@ -142,7 +142,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             {(Object.keys(MEDIA_KINDS) as MediaKind[]).map((kind) => {
               const Icon = KIND_ICONS[kind] ?? ImageIcon;
               return (
-                <div key={kind} className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+                <div key={kind} className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
                       <Icon className="h-[18px] w-[18px]" aria-hidden />

@@ -68,7 +68,7 @@ export function FormatsPage({ locale }: { locale: Locale }) {
               <h2 id={`kind-${kind}`} className="text-2xl font-semibold tracking-tight">
                 {kindNames(locale, kind).title}
               </h2>
-              <div className="mt-5 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+              <div className="mt-5 overflow-x-auto rounded-2xl border bg-card shadow-xs">
                 <table className="w-full text-left text-sm">
                   <caption className="sr-only">
                     {t.inputs} — {kindNames(locale, kind).title}
@@ -125,7 +125,7 @@ export function FormatsPage({ locale }: { locale: Locale }) {
 
         <section aria-labelledby="outputs-title" className="mt-14">
           <h2 id="outputs-title" className="text-2xl font-semibold tracking-tight">{t.outputs}</h2>
-          <div className="mt-5 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+          <div className="mt-5 overflow-x-auto rounded-2xl border bg-card shadow-xs">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>

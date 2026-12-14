@@ -39,7 +39,7 @@ export function LanguageSwitcher({
                   document.cookie = `${LOCALE_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
                 }}
                 className={cn(
-                  "inline-flex h-9 min-w-9 items-center justify-center rounded-md px-2 uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-9 min-w-9 items-center justify-center rounded-md px-2 uppercase transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground"

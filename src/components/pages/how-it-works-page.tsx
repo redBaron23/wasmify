@@ -50,12 +50,12 @@ export function HowItWorksPage({ locale }: { locale: Locale }) {
       />
       <article className="container max-w-3xl pb-20 pt-6 sm:pt-10">
         <Breadcrumbs items={crumbs} label="Breadcrumb" />
-        <h1 className="mt-6 text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+        <h1 className="mt-6 text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl sm:leading-10">
           {t.title}
         </h1>
         <p className="mt-5 text-pretty text-lg leading-relaxed">{t.lead}</p>
 
-        <nav aria-label="Contents" className="mt-8 rounded-2xl border bg-card p-5 text-sm shadow-sm">
+        <nav aria-label="Contents" className="mt-8 rounded-2xl border bg-card p-5 text-sm shadow-xs">
           <ul className="space-y-1.5">
             {t.sections.map((s) => (
               <li key={s.id}>

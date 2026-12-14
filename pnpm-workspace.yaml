@@ -1,0 +1,24 @@
+# pnpm settings (pnpm 11+ no longer reads the "pnpm" field in package.json).
+overrides:
+  "@types/react": 19.3.4
+  "@types/react-dom": 19.3.0
+
+# pnpm 12 only installs versions published at least a day ago
+# (minimumReleaseAge). These were the latest releases on the day of the
+# dependency upgrade and were reviewed; once they are older than a day the
+# entries are no-ops and can be dropped.
+minimumReleaseAgeExclude:
+  - "@types/react@19.3.4"
+  - "@typescript-eslint/eslint-plugin@8.76.0"
+  - "@typescript-eslint/parser@8.76.0"
+  - "@typescript-eslint/project-service@8.76.0"
+  - "@typescript-eslint/scope-manager@8.76.0"
+  - "@typescript-eslint/tsconfig-utils@8.76.0"
+  - "@typescript-eslint/type-utils@8.76.0"
+  - "@typescript-eslint/types@8.76.0"
+  - "@typescript-eslint/typescript-estree@8.76.0"
+  - "@typescript-eslint/utils@8.76.0"
+  - "@typescript-eslint/visitor-keys@8.76.0"
+  - react-dropzone@20.2.3
+  - typescript-eslint@8.76.0
+  - vite@8.4.3
