@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useConverterMessages } from "@/i18n/client";
 import { formatBytes, triggerDownload } from "./download";
 import type { QueueItem } from "./use-conversion-queue";
 
@@ -48,6 +49,7 @@ export function FileItem({
   onPreviewError,
   onDuration,
 }: FileItemProps) {
+  const t = useConverterMessages();
   const KindIcon = KIND_ICONS[item.kind];
   const done = item.status === "done" && !stale;
   const resultSize = item.result?.blob.size;
@@ -110,7 +112,7 @@ export function FileItem({
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
             {item.previewState === "loading" ? (
-              <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading preview" />
+              <Loader2 className="h-5 w-5 animate-spin" aria-label={t.loadingPreview} />
             ) : (
               <KindIcon className="h-6 w-6" />
             )}
@@ -132,11 +134,11 @@ export function FileItem({
           <span className="font-medium uppercase">{item.formatLabel}</span>
           <span>{formatBytes(item.file.size)}</span>
           {item.duration !== undefined && (
-            <span className="tabular-nums" title="Duration">
+            <span className="tabular-nums" title={t.duration}>
               · {formatDuration(item.duration)}
             </span>
           )}
-          <ArrowRight className="h-3 w-3" aria-label="to" />
+          <ArrowRight className="h-3 w-3" aria-label={t.to} />
           <span className="font-medium uppercase text-foreground">
             {targetLabel}
           </span>
@@ -165,7 +167,7 @@ export function FileItem({
             <div
               className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/15"
               role="progressbar"
-              aria-label={`Converting ${item.file.name}`}
+              aria-label={t.convertingFile(item.file.name)}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={item.progress}
@@ -202,7 +204,7 @@ export function FileItem({
         {stale && item.status !== "converting" && (
           <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
             <RefreshCw className="h-3 w-3 shrink-0" />
-            Settings changed — convert again to apply
+            {t.stale}
           </p>
         )}
       </div>
@@ -211,7 +213,7 @@ export function FileItem({
       <div className="flex shrink-0 items-center gap-1">
         {item.status === "queued" && !stale && (
           <span className="hidden text-xs text-muted-foreground sm:inline">
-            Ready
+            {t.queued}
           </span>
         )}
         {done && item.result && (
@@ -225,8 +227,8 @@ export function FileItem({
               variant="ghost"
               className="h-9 w-9"
               onClick={() => triggerDownload(item.result!.url, item.result!.name)}
-              aria-label={`Download ${item.result.name}`}
-              title="Download"
+              aria-label={t.downloadName(item.result.name)}
+              title={t.download}
             >
               <Download />
             </Button>
@@ -238,8 +240,8 @@ export function FileItem({
           className="h-9 w-9 text-muted-foreground hover:text-foreground"
           onClick={onRemove}
           disabled={disabled}
-          aria-label={`Remove ${item.file.name}`}
-          title="Remove"
+          aria-label={t.removeName(item.file.name)}
+          title={t.remove}
         >
           <X />
         </Button>

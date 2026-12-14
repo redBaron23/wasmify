@@ -29,6 +29,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { useConverterMessages } from "@/i18n/client";
 import { parseTime, type KindSettings } from "./use-conversion-queue";
 
 const KIND_ICONS = { image: ImageIcon, video: Film, audio: Music } as const;
@@ -43,13 +44,6 @@ interface FormatSettingsProps {
   onChange: (update: Partial<KindSettings>) => void;
 }
 
-function qualityHint(q: number) {
-  if (q >= 90) return "Best quality · larger files";
-  if (q >= 70) return "Balanced quality and size";
-  if (q >= 50) return "Smaller files · some quality loss";
-  return "Smallest files · visible quality loss";
-}
-
 export function FormatSettings({
   kind,
   count,
@@ -58,6 +52,11 @@ export function FormatSettings({
   disabled,
   onChange,
 }: FormatSettingsProps) {
+  const t = useConverterMessages();
+  const kindName = t.kinds[kind] ?? {
+    singular: MEDIA_KINDS[kind].label.toLowerCase(),
+    plural: MEDIA_KINDS[kind].plural.toLowerCase(),
+  };
   const id = useId();
   const formats = getOutputFormats(kind, inputIds);
   const selected = formats.find((f) => f.id === settings.format);
@@ -74,7 +73,7 @@ export function FormatSettings({
         className="flex items-center gap-2 text-sm font-medium"
       >
         <KindIcon className="h-4 w-4 text-muted-foreground" />
-        Convert {count} {count === 1 ? MEDIA_KINDS[kind].label.toLowerCase() : MEDIA_KINDS[kind].plural.toLowerCase()} to
+        {t.convertTo(count, kindName.singular, kindName.plural)}
       </h3>
 
       <RadioGroup
@@ -86,11 +85,13 @@ export function FormatSettings({
       >
         {formats.map((format) => {
           const checked = format.id === settings.format;
+          const description =
+            t.formatDescriptions[`${kind}:${format.id}`] ?? format.description;
           return (
             <RadioGroupItem
               key={format.id}
               value={format.id}
-              aria-label={`${format.label} — ${format.description}`}
+              aria-label={`${format.label} — ${description}`}
               className={cn(
                 "relative flex flex-col items-start rounded-xl border bg-background p-3 text-left outline-none transition-all",
                 "hover:border-primary/50 hover:bg-primary/[0.03]",
@@ -117,11 +118,11 @@ export function FormatSettings({
                 </span>
               </span>
               <span className="mt-0.5 text-xs text-muted-foreground">
-                {format.description}
+                {description}
               </span>
               {format.recommended && (
                 <span className="mt-2 rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-primary">
-                  Recommended
+                  {t.recommended}
                 </span>
               )}
             </RadioGroupItem>
@@ -133,7 +134,7 @@ export function FormatSettings({
         <div className="space-y-3 rounded-xl border bg-background/60 p-3">
           <div className="flex items-center justify-between">
             <Label htmlFor={`${id}-quality`} className="text-sm">
-              Quality
+              {t.quality}
             </Label>
             <span className="text-sm font-medium tabular-nums">{quality}%</span>
           </div>
@@ -146,16 +147,16 @@ export function FormatSettings({
             disabled={disabled}
             onValueChange={([v]) => setQuality(v)}
             onValueCommit={([v]) => onChange({ quality: v })}
-            aria-label="Quality"
+            aria-label={t.quality}
           />
-          <p className="text-xs text-muted-foreground">{qualityHint(quality)}</p>
+          <p className="text-xs text-muted-foreground">{t.qualityHint(quality)}</p>
         </div>
       )}
 
       {isVideoEngine && (
         <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
           <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Advanced video options
+            {t.advancedVideo}
             <ChevronDown
               className={cn(
                 "h-4 w-4 transition-transform duration-200",
@@ -168,7 +169,7 @@ export function FormatSettings({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor={`${id}-res`} className="text-xs">
-                    Resolution
+                    {t.resolution}
                   </Label>
                   <Select
                     value={settings.resolution}
@@ -181,7 +182,7 @@ export function FormatSettings({
                     <SelectContent>
                       {VIDEO_RESOLUTIONS.map((r) => (
                         <SelectItem key={r.value} value={r.value}>
-                          {r.label}
+                          {t.optionLabels[r.label] ?? r.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -189,7 +190,7 @@ export function FormatSettings({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor={`${id}-fps`} className="text-xs">
-                    Frame rate
+                    {t.frameRate}
                   </Label>
                   <Select
                     value={settings.fps}
@@ -202,7 +203,7 @@ export function FormatSettings({
                     <SelectContent>
                       {VIDEO_FRAME_RATES.map((r) => (
                         <SelectItem key={r.value} value={r.value}>
-                          {r.label}
+                          {t.optionLabels[r.label] ?? r.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -212,10 +213,10 @@ export function FormatSettings({
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <Label htmlFor={`${id}-audio`} className="text-sm">
-                    Keep audio
+                    {t.keepAudio}
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Turn off to remove the sound track
+                    {t.keepAudioHint}
                   </p>
                 </div>
                 <Switch
@@ -265,6 +266,7 @@ function OptionSelect({
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
+  const t = useConverterMessages();
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs">
@@ -277,7 +279,7 @@ function OptionSelect({
         <SelectContent>
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value}>
-              {o.label}
+              {t.optionLabels[o.label] ?? o.label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -296,6 +298,7 @@ function AudioOptions({
   disabled,
   onChange,
 }: AudioOptionsProps) {
+  const t = useConverterMessages();
   const [open, setOpen] = useState(false);
   // Trim fields are committed on blur/Enter so typing doesn't mark results stale.
   const [start, setStart] = useState(settings.trimStart);
@@ -304,9 +307,9 @@ function AudioOptions({
   const endValue = parseTime(end);
   const trimError =
     Number.isNaN(startValue) || Number.isNaN(endValue)
-      ? "Use seconds (90) or minutes:seconds (1:30)."
+      ? t.trimFormatError
       : startValue !== undefined && endValue !== undefined && endValue <= startValue
-      ? "End must be after start."
+      ? t.trimOrderError
       : null;
 
   return (
@@ -315,7 +318,7 @@ function AudioOptions({
         <div className="rounded-xl border bg-background/60 p-3">
           <OptionSelect
             id={`${id}-bitrate`}
-            label="Bitrate"
+            label={t.bitrate}
             value={settings.bitrate}
             options={AUDIO_BITRATES}
             disabled={disabled}
@@ -325,7 +328,7 @@ function AudioOptions({
       )}
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          Audio options
+          {t.audioOptions}
           <ChevronDown
             className={cn(
               "h-4 w-4 transition-transform duration-200",
@@ -338,7 +341,7 @@ function AudioOptions({
             <div className="grid grid-cols-2 gap-3">
               <OptionSelect
                 id={`${id}-rate`}
-                label="Sample rate"
+                label={t.sampleRate}
                 value={settings.sampleRate}
                 options={AUDIO_SAMPLE_RATES}
                 disabled={disabled}
@@ -346,7 +349,7 @@ function AudioOptions({
               />
               <OptionSelect
                 id={`${id}-channels`}
-                label="Channels"
+                label={t.channels}
                 value={settings.channels}
                 options={AUDIO_CHANNELS}
                 disabled={disabled}
@@ -354,13 +357,13 @@ function AudioOptions({
               />
             </div>
             <fieldset className="space-y-1.5">
-              <legend className="text-xs font-medium">Trim</legend>
+              <legend className="text-xs font-medium">{t.trim}</legend>
               <div className="grid grid-cols-2 gap-3">
                 <input
                   id={`${id}-start`}
-                  aria-label="Trim start"
+                  aria-label={t.trimStart}
                   inputMode="decimal"
-                  placeholder="Start · 0:00"
+                  placeholder={t.trimStartPlaceholder}
                   value={start}
                   disabled={disabled}
                   aria-invalid={!!trimError}
@@ -371,9 +374,9 @@ function AudioOptions({
                 />
                 <input
                   id={`${id}-end`}
-                  aria-label="Trim end"
+                  aria-label={t.trimEnd}
                   inputMode="decimal"
-                  placeholder="End · full length"
+                  placeholder={t.trimEndPlaceholder}
                   value={end}
                   disabled={disabled}
                   aria-invalid={!!trimError}
@@ -389,16 +392,16 @@ function AudioOptions({
                   trimError ? "text-destructive" : "text-muted-foreground"
                 )}
               >
-                {trimError ?? "Optional. Applies to every file in this group."}
+                {trimError ?? t.trimHint}
               </p>
             </fieldset>
             <div className="flex items-center justify-between gap-4">
               <div>
                 <Label htmlFor={`${id}-normalize`} className="text-sm">
-                  Normalize volume
+                  {t.normalize}
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Even out loudness (EBU R128, −16 LUFS)
+                  {t.normalizeHint}
                 </p>
               </div>
               <Switch
