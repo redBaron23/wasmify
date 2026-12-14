@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+// Next.js 16 uses Turbopack by default, but this app stays on webpack
+// (`next dev --webpack` / `next build --webpack`): Turbopack cannot bundle
+// @ffmpeg/ffmpeg 0.12.x, whose worker is created with a dynamic
+// `new URL(classWorkerURL, import.meta.url)` that Turbopack fails to resolve.
 const nextConfig: NextConfig = {
   webpack: (config, { isServer }) => {
     config.experiments = {
