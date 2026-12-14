@@ -12,10 +12,20 @@ A modern web application that leverages WebAssembly for high-performance image a
   rate, quality, and audio
   - Input: MP4, WebM, MOV, AVI, MKV, animated GIF
   - Output: MP4 (H.264/AAC), WebM (VP8/Opus), MOV, animated GIF, MP3 (audio only)
-- Modern UI built with shadcn/ui components
-- Dark/Light theme support
-- Drag and drop file uploads
-- Real-time conversion progress
+- Batch conversion: drop, browse or paste multiple files, per-file progress,
+  and "Download all" as a .zip
+- Clear 3-step flow (add files → choose format → download), responsive and
+  mobile-first, with dark/light themes and keyboard/screen-reader support
+- Nothing is uploaded — everything runs on your device
+
+## Adding a format
+
+Every format lives in [`src/config/formats.ts`](src/config/formats.ts).
+Add an entry to `INPUT_FORMATS` (accepted files) and/or `OUTPUT_FORMATS`
+(conversion targets, with the `engine` that produces it) and the dropzone,
+format picker, validation, "Supported formats" section and the engines
+(through the `src/lib/formats.ts` adapter) pick it up automatically. Set
+`supportsQuality: true` when the converter honours the quality setting.
 
 ## Tech Stack
 
