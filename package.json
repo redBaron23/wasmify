@@ -44,7 +44,7 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.0",
     "@serwist/next": "9.6.0",
     "@types/node": "^22.20.8",
     "@types/react": "19.3.4",
