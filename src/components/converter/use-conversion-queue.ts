@@ -189,7 +189,13 @@ export function useConversionQueue() {
         });
       }
 
-      if (added.length) setItems((prev) => [...prev, ...added]);
+      if (added.length) {
+        setItems((prev) => [...prev, ...added]);
+        // Start fetching/compiling the engines these files will need.
+        import("@/lib/preload-engines")
+          .then(({ preloadEngines }) => preloadEngines(added.map((i) => i.kind)))
+          .catch(() => {});
+      }
 
       // Browsers can't render HEIC, so decode a JPEG just for the thumbnail.
       for (const item of added.filter((i) => i.previewState === "loading")) {

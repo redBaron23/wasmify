@@ -59,6 +59,16 @@ function getWorker(): Worker {
   return worker;
 }
 
+/**
+ * Spins up the image worker and compiles the Rust/wasm encoder in the
+ * background (called when an image is added) so the first conversion
+ * doesn't pay for it. The wasm is never fetched on page load.
+ */
+export function preloadImageEngine(): void {
+  if (typeof Worker === "undefined") return;
+  getWorker().postMessage({ id: -1, warmup: true } satisfies ImageWorkerRequest);
+}
+
 /** Decodes `bytes` (any format the `image` crate reads) and encodes to `options.format`. */
 function rustConvert(
   bytes: Uint8Array,

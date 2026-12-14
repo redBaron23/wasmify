@@ -1,0 +1,69 @@
+/// <reference lib="webworker" />
+// Service worker, compiled by @serwist/next to public/sw.js (production only).
+//
+// - Precache: the app shell (Next.js static chunks, CSS, fonts, the Rust/wasm
+//   image encoder and its worker), icons, "/" and public/offline.html.
+// - ffmpeg.wasm (public/ffmpeg/<version>/, ~31 MB) is cached on first use —
+//   the app prefetches it as soon as a video is added — with CacheFirst: the
+//   folder is versioned, so a cached copy never goes stale.
+// - Navigations are NetworkFirst (defaultCache) and fall back to the cached
+//   page, then to /offline.html.
+// - A new version waits until the page asks it to take over (SKIP_WAITING),
+//   so the UI can offer "Reload to update" instead of swapping mid-conversion.
+import { defaultCache } from "@serwist/next/worker";
+import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
+import { CacheFirst, CacheableResponsePlugin, Serwist } from "serwist";
+
+declare global {
+  interface WorkerGlobalScope extends SerwistGlobalConfig {
+    __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
+  }
+}
+
+declare const self: ServiceWorkerGlobalScope;
+
+const FFMPEG_CACHE = "ffmpeg-wasm";
+
+const serwist = new Serwist({
+  precacheEntries: self.__SW_MANIFEST,
+  skipWaiting: false,
+  clientsClaim: true,
+  navigationPreload: true,
+  disableDevLogs: true,
+  runtimeCaching: [
+    {
+      matcher: ({ url, sameOrigin }) =>
+        sameOrigin && url.pathname.startsWith("/ffmpeg/"),
+      handler: new CacheFirst({
+        cacheName: FFMPEG_CACHE,
+        plugins: [new CacheableResponsePlugin({ statuses: [200] })],
+      }),
+    },
+    ...defaultCache,
+  ],
+  fallbacks: {
+    entries: [
+      {
+        url: "/offline.html",
+        matcher: ({ request }) => request.destination === "document",
+      },
+    ],
+  },
+});
+
+// Old ffmpeg versions are never requested again; drop them on activation.
+self.addEventListener("activate", (event) => {
+  const current = process.env.NEXT_PUBLIC_FFMPEG_BASE_PATH;
+  if (!current) return;
+  event.waitUntil(
+    caches.open(FFMPEG_CACHE).then(async (cache) => {
+      for (const request of await cache.keys()) {
+        if (!new URL(request.url).pathname.startsWith(`${current}/`)) {
+          await cache.delete(request);
+        }
+      }
+    })
+  );
+});
+
+serwist.addEventListeners();

@@ -1,5 +1,5 @@
-// Copies the ffmpeg.wasm worker and single-threaded core into public/ffmpeg
-// so they are served same-origin as plain static files.
+// Copies the ffmpeg.wasm worker and single-threaded core into
+// public/ffmpeg/<version>/ so they are served same-origin as plain static files.
 //
 // Why: if the worker that ships inside @ffmpeg/ffmpeg is bundled by
 // webpack/Turbopack, its `import(coreURL)` gets rewritten into the bundler's
@@ -8,12 +8,17 @@
 // our own origin avoids the bundler, the CDN and any CORS issues. The
 // single-threaded core is used, so no SharedArrayBuffer / COOP+COEP headers
 // are required.
-import { copyFileSync, mkdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+//
+// The directory is versioned (see scripts/ffmpeg-version.mjs) so the files can
+// be served with `Cache-Control: immutable` (next.config.ts) and cached
+// forever by the browser and the service worker: upgrading @ffmpeg/* changes
+// the URL instead of serving stale bytes.
+import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { FFMPEG_ASSET_VERSION, root } from "./ffmpeg-version.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = join(root, "public", "ffmpeg");
+const publicDir = join(root, "public", "ffmpeg");
+const outDir = join(publicDir, FFMPEG_ASSET_VERSION);
 
 const modules = join(root, "node_modules", "@ffmpeg");
 const ffmpegDir = join(modules, "ffmpeg", "dist", "esm");
@@ -26,6 +31,14 @@ const files = [
   [coreDir, "ffmpeg-core.js"],
   [coreDir, "ffmpeg-core.wasm"],
 ];
+
+// Drop other versions (and the old unversioned layout).
+mkdirSync(publicDir, { recursive: true });
+for (const entry of readdirSync(publicDir)) {
+  if (entry !== FFMPEG_ASSET_VERSION) {
+    rmSync(join(publicDir, entry), { recursive: true, force: true });
+  }
+}
 
 mkdirSync(outDir, { recursive: true });
 for (const [dir, name] of files) {

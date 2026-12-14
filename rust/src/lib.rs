@@ -110,8 +110,8 @@ impl MediaConverter {
     pub fn convert_image(&mut self, input_data: Vec<u8>) -> Result<Vec<u8>, JsValue> {
         self.update_progress(0.0);
 
-        let img = image::load_from_memory(&input_data)
-            .map_err(|e| js_err("Error decoding image", e))?;
+        let img =
+            image::load_from_memory(&input_data).map_err(|e| js_err("Error decoding image", e))?;
         drop(input_data);
         self.update_progress(30.0);
 
@@ -200,7 +200,11 @@ impl MediaConverter {
                     image::ExtendedColorType::Rgba8,
                 )
             }
-            other => return Err(JsValue::from_str(&format!("Unsupported output format: {other}"))),
+            other => {
+                return Err(JsValue::from_str(&format!(
+                    "Unsupported output format: {other}"
+                )))
+            }
         };
 
         result.map_err(|e| js_err("Error encoding image", e))?;
@@ -208,3 +212,6 @@ impl MediaConverter {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+mod tests;
