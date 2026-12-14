@@ -9,9 +9,23 @@ crate-type = ["cdylib"]
 [dependencies]
 wasm-bindgen = "0.2"
 serde = { version = "1.0", features = ["derive"] }
-serde-wasm-bindgen = "0.5"
-wasm-bindgen-futures = "0.4"
+serde-wasm-bindgen = "0.6"
 js-sys = "0.3"
-web-sys = { version = "0.3", features = ["console"] }
-image = { version = "0.24", features = ["avif", "webp", "png", "jpeg", "gif"] }
+# `default-features = false` drops rayon (threads are unavailable in plain
+# wasm32) and native AVIF decoding (dav1d is C). AVIF input is decoded by the
+# browser instead; AVIF output uses the pure-Rust ravif/rav1e encoder.
+image = { version = "0.25", default-features = false, features = [
+  "avif",
+  "bmp",
+  "gif",
+  "ico",
+  "jpeg",
+  "png",
+  "tiff",
+  "webp",
+] }
 console_error_panic_hook = "0.1.7"
+
+[profile.release]
+opt-level = 3
+lto = true

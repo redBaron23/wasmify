@@ -25,6 +25,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/wasm/**",
+    // ffmpeg.wasm assets copied from node_modules (scripts/copy-ffmpeg-assets.mjs)
+    "public/ffmpeg/**",
   ]),
 ]);
 

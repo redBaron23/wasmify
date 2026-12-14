@@ -4,10 +4,14 @@ A modern web application that leverages WebAssembly for high-performance image a
 
 ## Features
 
-- Browser-based image processing using WebAssembly (PNG, JPEG, WebP, GIF)
-- HEIC/HEIF input support — convert iPhone photos straight in the browser
-- Browser-based video conversion (MP4, WebM, MOV) via ffmpeg.wasm, with
-  control over resolution, frame rate, quality, and audio
+- Browser-based image conversion using Rust/WebAssembly
+  - Input: JPG/JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO, SVG (rasterized), HEIC/HEIF
+  - Output: JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO
+- Browser-based video conversion via ffmpeg.wasm (single-threaded core, no
+  special COOP/COEP headers needed), with control over resolution, frame
+  rate, quality, and audio
+  - Input: MP4, WebM, MOV, AVI, MKV, animated GIF
+  - Output: MP4 (H.264/AAC), WebM (VP8/Opus), MOV, animated GIF, MP3 (audio only)
 - Batch conversion: drop, browse or paste multiple files, per-file progress,
   and "Download all" as a .zip
 - Clear 3-step flow (add files → choose format → download), responsive and
@@ -16,18 +20,20 @@ A modern web application that leverages WebAssembly for high-performance image a
 
 ## Adding a format
 
-Every format the UI knows about lives in [`src/config/formats.ts`](src/config/formats.ts).
+Every format lives in [`src/config/formats.ts`](src/config/formats.ts).
 Add an entry to `INPUT_FORMATS` (accepted files) and/or `OUTPUT_FORMATS`
-(conversion targets) and the dropzone, format picker, validation and
-"Supported formats" section pick it up automatically. Set
-`supportsQuality: true` on an output format once the converter honours the
-quality setting for it.
+(conversion targets, with the `engine` that produces it) and the dropzone,
+format picker, validation, "Supported formats" section and the engines
+(through the `src/lib/formats.ts` adapter) pick it up automatically. Set
+`supportsQuality: true` when the converter honours the quality setting.
 
 ## Tech Stack
 
 - Next.js 15
-- Rust (WebAssembly) for image conversion
-- ffmpeg.wasm for video conversion
+- Rust (WebAssembly, `image` crate) for image conversion, run in a Web Worker
+- ffmpeg.wasm for video conversion — the worker and core are copied to
+  `public/ffmpeg` by `scripts/copy-ffmpeg-assets.mjs` (runs on `postinstall`,
+  `dev` and `build`)
 - heic2any for HEIC/HEIF decoding
 - shadcn/ui components
 - TailwindCSS

@@ -5,7 +5,7 @@ import {
   MEDIA_KINDS,
   MediaKind,
   getInputFormats,
-  getOutputFormats,
+  getOutputLabels,
 } from "@/config/formats";
 
 const VALUE_PROPS = [
@@ -164,7 +164,7 @@ export default function Home() {
                           Convert to
                         </dt>
                         <dd className="mt-2 flex flex-wrap gap-1.5">
-                          {getOutputFormats(kind).map((f) => (
+                          {getOutputLabels(kind).map((f) => (
                             <span
                               key={f.id}
                               className="rounded-md border border-primary/30 bg-primary/5 px-2 py-0.5 font-mono text-xs text-primary"

@@ -1,13 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   DEFAULT_QUALITY,
   MediaKind,
   ORIGINAL,
   findInputFormat,
   getDefaultOutputFormat,
-  getOutputFormat,
+  getOutputFormats,
 } from "@/config/formats";
 import type { ConversionSettings } from "@/lib/media-converter";
 
@@ -26,7 +33,8 @@ export interface QueueItem {
   id: string;
   file: File;
   kind: MediaKind;
-  /** Label of the detected input format, e.g. "HEIC". */
+  /** Detected input format id and label, e.g. "heic" / "HEIC". */
+  formatId: string;
   formatLabel: string;
   previewUrl?: string;
   previewState: "loading" | "ready" | "none";
@@ -84,17 +92,20 @@ function outputName(file: File, format: string) {
 }
 
 function errorMessage(error: unknown): string {
-  const raw =
+  const raw = (
     error instanceof Error
       ? error.message
       : typeof error === "string"
       ? error
-      : "";
-  if (/memory|allocation/i.test(raw))
-    return "Your browser ran out of memory. Try a smaller file.";
-  if (/fetch|network|load/i.test(raw))
+      : ""
+  ).trim();
+  if (/out of memory|allocation failed|memory access/i.test(raw))
+    return "Your browser ran out of memory. Try a smaller file or lower resolution.";
+  if (/failed to fetch|networkerror/i.test(raw))
     return "Couldn't load the converter. Check your connection and retry.";
-  if (/unsupported/i.test(raw)) return "This file can't be converted to that format.";
+  // The engines throw readable messages (e.g. "This video has no audio
+  // track"); show them when they're short enough to be useful.
+  if (raw && raw.length <= 160) return raw;
   return "Something went wrong while converting this file.";
 }
 
@@ -103,15 +114,48 @@ const nextId = () => `f${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 
 export function useConversionQueue() {
   const [items, setItems] = useState<QueueItem[]>([]);
-  const [settings, setSettings] =
+  const [chosenSettings, setSettings] =
     useState<Record<MediaKind, KindSettings>>(DEFAULT_SETTINGS);
   const [isRunning, setIsRunning] = useState(false);
+
+  const kinds = useMemo(
+    () =>
+      (["image", "video"] as MediaKind[]).filter((kind) =>
+        items.some((item) => item.kind === kind)
+      ),
+    [items]
+  );
+
+  /** Input format ids per kind, e.g. { image: ["gif", "png"] }. */
+  const inputIds = useMemo(() => {
+    const ids: Record<MediaKind, string[]> = { image: [], video: [] };
+    for (const item of items)
+      if (!ids[item.kind].includes(item.formatId)) ids[item.kind].push(item.formatId);
+    return ids;
+  }, [items]);
+
+  // If the files in a group change so the chosen output no longer applies
+  // (e.g. MP4 was picked for GIFs and then a PNG is added), use the default.
+  const settings = useMemo(() => {
+    const result = { ...chosenSettings };
+    for (const kind of ["image", "video"] as MediaKind[]) {
+      const available = getOutputFormats(kind, inputIds[kind]);
+      if (!available.some((f) => f.id === result[kind].format))
+        result[kind] = {
+          ...result[kind],
+          format: getDefaultOutputFormat(kind).id,
+        };
+    }
+    return result;
+  }, [chosenSettings, inputIds]);
 
   // Refs so the async conversion loop always sees the latest state.
   const itemsRef = useRef(items);
   const settingsRef = useRef(settings);
-  itemsRef.current = items;
-  settingsRef.current = settings;
+  useLayoutEffect(() => {
+    itemsRef.current = items;
+    settingsRef.current = settings;
+  });
 
   const patch = useCallback((id: string, update: Partial<QueueItem>) => {
     setItems((prev) =>
@@ -136,6 +180,7 @@ export function useConversionQueue() {
           id: nextId(),
           file,
           kind: format.kind,
+          formatId: format.id,
           formatLabel: format.label,
           previewUrl: isHeic ? undefined : URL.createObjectURL(file),
           previewState: isHeic ? "loading" : "ready",
@@ -249,17 +294,14 @@ export function useConversionQueue() {
         const onProgress = (value: number) =>
           patch(id, { progress: Math.max(0, Math.min(100, Math.round(value))) });
 
-        const blob =
-          item.kind === "video"
-            ? await import("@/lib/video-converter").then(({ convertVideo }) =>
-                convertVideo(item.file, converterSettings, onProgress)
-              )
-            : await import("@/lib/media-converter").then(({ convertImage }) =>
-                convertImage(item.file, converterSettings, onProgress)
-              );
-
-        const mime = getOutputFormat(kindSettings.format, item.kind)?.mimeType;
-        const typed = mime && blob.type !== mime ? new Blob([blob], { type: mime }) : blob;
+        // lib/convert routes to the right engine (e.g. GIF → MP4 uses ffmpeg).
+        const { convertFile } = await import("@/lib/convert");
+        const typed = await convertFile(
+          item.file,
+          item.kind,
+          converterSettings,
+          onProgress
+        );
 
         if (item.result) URL.revokeObjectURL(item.result.url);
         patch(id, {
@@ -287,17 +329,12 @@ export function useConversionQueue() {
   // Revoke object URLs on unmount.
   useEffect(() => () => itemsRef.current.forEach(revoke), []);
 
-  const kinds = useMemo(
-    () =>
-      (["image", "video"] as MediaKind[]).filter((kind) =>
-        items.some((item) => item.kind === kind)
-      ),
-    [items]
-  );
+
 
   return {
     items,
     kinds,
+    inputIds,
     settings,
     pending,
     completed,

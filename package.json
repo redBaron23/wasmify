@@ -3,14 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/copy-ffmpeg-assets.mjs",
     "wasm-build": "cd rust && wasm-pack build --target web --out-dir ../src/wasm",
-    "build": "next build --webpack",
-    "vercel-build": "next build --webpack",
-    "dev": "pnpm run wasm-build && next dev --webpack",
+    "build": "node scripts/copy-ffmpeg-assets.mjs && next build --webpack",
+    "vercel-build": "node scripts/copy-ffmpeg-assets.mjs && next build --webpack",
+    "dev": "node scripts/copy-ffmpeg-assets.mjs && pnpm run wasm-build && next dev --webpack",
     "start": "next start",
     "lint": "eslint ."
   },
   "dependencies": {
+    "@ffmpeg/core": "0.12.10",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "@radix-ui/react-collapsible": "^1.2.4",

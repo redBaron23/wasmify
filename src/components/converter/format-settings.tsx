@@ -7,7 +7,6 @@ import {
   MediaKind,
   VIDEO_FRAME_RATES,
   VIDEO_RESOLUTIONS,
-  getOutputFormat,
   getOutputFormats,
 } from "@/config/formats";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -32,6 +31,8 @@ import type { KindSettings } from "./use-conversion-queue";
 interface FormatSettingsProps {
   kind: MediaKind;
   count: number;
+  /** Input format ids in this group; some outputs depend on them. */
+  inputIds: string[];
   settings: KindSettings;
   disabled: boolean;
   onChange: (update: Partial<KindSettings>) => void;
@@ -47,13 +48,15 @@ function qualityHint(q: number) {
 export function FormatSettings({
   kind,
   count,
+  inputIds,
   settings,
   disabled,
   onChange,
 }: FormatSettingsProps) {
   const id = useId();
-  const formats = getOutputFormats(kind);
-  const selected = getOutputFormat(settings.format, kind);
+  const formats = getOutputFormats(kind, inputIds);
+  const selected = formats.find((f) => f.id === settings.format);
+  const isVideoEngine = selected?.engine === "video";
   const KindIcon = kind === "video" ? Film : ImageIcon;
   const [quality, setQuality] = useState(settings.quality);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -143,7 +146,7 @@ export function FormatSettings({
         </div>
       )}
 
-      {kind === "video" && (
+      {isVideoEngine && (
         <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
           <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             Advanced video options

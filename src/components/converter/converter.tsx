@@ -109,7 +109,12 @@ export function Converter() {
     } else if (done) {
       toast.success(
         done === 1 ? "Your file is ready" : `${done} files are ready`,
-        { description: "Download them individually or all at once." }
+        {
+          description:
+            done === 1
+              ? "Click Download to save it."
+              : "Download them one by one or all at once as a .zip.",
+        }
       );
     }
   };
@@ -252,6 +257,7 @@ export function Converter() {
                   key={kind}
                   kind={kind}
                   count={items.filter((i) => i.kind === kind).length}
+                  inputIds={queue.inputIds[kind]}
                   settings={settings[kind]}
                   disabled={isRunning}
                   onChange={(update) => queue.updateSettings(kind, update)}
