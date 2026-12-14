@@ -32,7 +32,7 @@ format picker, validation, "Supported formats" section and the engines
 - Next.js 15
 - Rust (WebAssembly, `image` crate) for image conversion, run in a Web Worker
 - ffmpeg.wasm for video conversion — the worker and core are copied to
-  `public/ffmpeg` by `scripts/copy-ffmpeg-assets.mjs` (runs on `postinstall`,
+  `public/ffmpeg/<version>` by `scripts/copy-ffmpeg-assets.mjs` (runs on `postinstall`,
   `dev` and `build`)
 - heic2any for HEIC/HEIF decoding
 - shadcn/ui components
@@ -81,6 +81,43 @@ Visit [http://localhost:3000](http://localhost:3000) to see the application.
 - `pnpm dev` - Build WebAssembly and start development server
 - `pnpm wasm-build` - Build WebAssembly module only
 - `pnpm vercel-build` - Build for production deployment
+- `pnpm lint` / `pnpm typecheck` - ESLint and `tsc --noEmit`
+- `pnpm test` - Unit tests (Vitest, `src/**/*.test.ts(x)`)
+- `pnpm test:rust` - Rust unit tests (`cargo test` in `rust/`)
+- `pnpm test:e2e` - Playwright E2E tests (`e2e/`) against a production
+  build: run `pnpm build` first (and `pnpm exec playwright install chromium`
+  once). Set `E2E_BASE_URL` to test a running deployment instead.
+
+## Testing & CI
+
+- **Unit**: Vitest covers the format registry, file detection, engine
+  routing (`src/lib/convert.ts`), downloads/.zip naming and the service
+  worker registration. `cargo test` covers the Rust encoder.
+- **E2E**: Playwright converts the small fixtures in `e2e/fixtures` (JPG→PNG,
+  PNG→WebP, HEIC→JPG, SVG→PNG, MP4→WebM, MP4→MP3), checks single and .zip
+  downloads, themes, a phone viewport, lazy loading of the engines and
+  offline use. Tests select elements by `data-testid` and ARIA roles, never
+  by copy or route, so translations and layout changes don't break them.
+- **CI** (`.github/workflows/ci.yml`): lint, typecheck, Vitest; `cargo fmt`,
+  `clippy` and `cargo test`; `wasm-pack build` (fails if the committed
+  `src/wasm` bindings are out of date); `next build` + Playwright using the
+  freshly built wasm. Dependabot groups npm, cargo and Actions updates.
+
+## Offline & installable (PWA)
+
+`src/sw.ts` is compiled by [Serwist](https://serwist.pages.dev) into
+`public/sw.js` on `next build` (not in `next dev`). It precaches the app
+shell, the Rust/wasm encoder, icons and `public/offline.html`, and caches
+ffmpeg.wasm the first time it's fetched — the app prefetches it as soon as a
+video is added (and warms it in the background when running as an installed
+app). When a new version is deployed, users get a "Reload" prompt instead of
+being switched mid-conversion. Registration, the update prompt and the
+offline indicator live in `src/components/pwa/service-worker-registration.tsx`.
+
+ffmpeg assets are copied to a versioned folder (`public/ffmpeg/<version>/`)
+and served with `Cache-Control: immutable`; the wasm encoder is emitted under
+`/_next/static`, which Next.js already serves as immutable. Neither engine
+is downloaded on page load.
 
 ## Contributing
 

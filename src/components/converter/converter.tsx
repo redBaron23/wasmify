@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useDropzone, type FileRejection } from "react-dropzone";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
@@ -25,11 +26,21 @@ import {
 import { cn } from "@/lib/utils";
 import { Stepper } from "./stepper";
 import { FileItem } from "./file-item";
-import { FormatSettings } from "./format-settings";
 import { downloadAll, formatBytes } from "./download";
 import { useConversionQueue } from "./use-conversion-queue";
 
 const ACCEPT = getDropzoneAccept();
+
+// The output settings (Radix select/slider/switch/radio) only show up once
+// files are added, so keep them out of the initial bundle.
+const FormatSettings = dynamic(
+  () => import("./format-settings").then((m) => m.FormatSettings),
+  {
+    loading: () => (
+      <div className="h-48 animate-pulse rounded-xl bg-muted/40" aria-hidden />
+    ),
+  }
+);
 
 export function Converter() {
   const queue = useConversionQueue();
