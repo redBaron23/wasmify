@@ -23,16 +23,26 @@ import {
   getOutputFormat,
 } from "@/config/formats";
 import { cn } from "@/lib/utils";
+import { useConverterMessages } from "@/i18n/client";
 import { Stepper } from "./stepper";
 import { FileItem } from "./file-item";
 import { FormatSettings } from "./format-settings";
 import { downloadAll, formatBytes } from "./download";
-import { useConversionQueue } from "./use-conversion-queue";
+import { useConversionQueue, type ConverterPreset } from "./use-conversion-queue";
 
 const ACCEPT = getDropzoneAccept();
 
-export function Converter() {
-  const queue = useConversionQueue();
+export interface ConverterProps {
+  /**
+   * Pre-selects an output (e.g. landing pages such as /en/png-to-jpg). Any
+   * supported file can still be added and the format can still be changed.
+   */
+  preset?: ConverterPreset;
+}
+
+export function Converter({ preset }: ConverterProps = {}) {
+  const t = useConverterMessages();
+  const queue = useConversionQueue(preset);
   const {
     items,
     kinds,
@@ -50,15 +60,18 @@ export function Converter() {
       if (rejected.length) {
         toast.error(
           rejected.length === 1
-            ? `“${rejected[0].name}” isn't a supported file`
-            : `${rejected.length} files aren't supported`,
+            ? t.rejectedOne(rejected[0].name)
+            : t.rejectedMany(rejected.length),
           {
-            description: `Try ${formatList(getInputFormats("image"))} images or ${formatList(getInputFormats("video"))} videos.`,
+            description: t.rejectedHint(
+              formatList(getInputFormats("image")),
+              formatList(getInputFormats("video"))
+            ),
           }
         );
       }
     },
-    [addFiles]
+    [addFiles, t]
   );
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
@@ -98,24 +111,13 @@ export function Converter() {
   const handleConvert = async () => {
     const { done, failed } = await queue.convertAll();
     if (failed && done) {
-      toast.warning(`${done} converted, ${failed} failed`, {
-        description: "Check the files marked in red and try again.",
+      toast.warning(t.partial(done, failed), {
+        description: t.partialHint,
       });
     } else if (failed) {
-      toast.error(
-        failed === 1 ? "Conversion failed" : `${failed} conversions failed`,
-        { description: "See the message under each file for details." }
-      );
+      toast.error(t.failed(failed), { description: t.failedHint });
     } else if (done) {
-      toast.success(
-        done === 1 ? "Your file is ready" : `${done} files are ready`,
-        {
-          description:
-            done === 1
-              ? "Click Download to save it."
-              : "Download them one by one or all at once as a .zip.",
-        }
-      );
+      toast.success(t.ready(done), { description: t.readyHint(done) });
     }
   };
 
@@ -125,20 +127,18 @@ export function Converter() {
       await downloadAll(completed);
     } catch (error) {
       console.error(error);
-      toast.error("Couldn't create the download", {
-        description: "Try downloading the files one by one.",
-      });
+      toast.error(t.zipError, { description: t.zipErrorHint });
     } finally {
       setIsZipping(false);
     }
   };
 
   const statusMessage = isRunning
-    ? `Converting file ${Math.min(currentIndex + 1, items.length)} of ${items.length}`
+    ? t.statusConverting(Math.min(currentIndex + 1, items.length), items.length)
     : allDone
-    ? `${completed.length} ${completed.length === 1 ? "file" : "files"} ready to download`
+    ? t.statusReady(completed.length)
     : hasFiles
-    ? `${items.length} ${items.length === 1 ? "file" : "files"} added`
+    ? t.statusAdded(items.length)
     : "";
 
   return (
@@ -149,12 +149,12 @@ export function Converter() {
           "dark:shadow-black/30",
           isDragActive && "ring-2 ring-primary ring-offset-4 ring-offset-background"
         ),
-        "aria-label": "File converter",
+        "aria-label": t.region,
         role: "region",
       })}
       id="converter"
     >
-      <input {...getInputProps({ "aria-label": "Choose files to convert" })} />
+      <input {...getInputProps({ "aria-label": t.chooseFiles })} />
       <p className="sr-only" role="status" aria-live="polite">
         {statusMessage}
       </p>
@@ -171,8 +171,8 @@ export function Converter() {
             className="shrink-0 text-muted-foreground"
           >
             <RotateCcw />
-            <span className="hidden sm:inline">Start over</span>
-            <span className="sr-only sm:hidden">Start over</span>
+            <span className="hidden sm:inline">{t.startOver}</span>
+            <span className="sr-only sm:hidden">{t.startOver}</span>
           </Button>
         )}
       </div>
@@ -187,7 +187,11 @@ export function Converter() {
             transition={{ duration: 0.15 }}
             className="p-3 sm:p-4"
           >
-            <EmptyDropzone onBrowse={open} isDragActive={isDragActive} />
+            <EmptyDropzone
+              onBrowse={open}
+              isDragActive={isDragActive}
+              fromLabel={preset?.fromLabel}
+            />
           </motion.div>
         ) : (
           <motion.div
@@ -203,7 +207,7 @@ export function Converter() {
               <div className="mb-3 flex items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
                   <span className="font-medium text-foreground">
-                    {items.length} {items.length === 1 ? "file" : "files"}
+                    {t.fileCount(items.length)}
                   </span>{" "}
                   · {formatBytes(totalSize)}
                 </p>
@@ -214,10 +218,10 @@ export function Converter() {
                   disabled={isRunning}
                 >
                   <Plus />
-                  Add more
+                  {t.addMore}
                 </Button>
               </div>
-              <ul className="space-y-2" aria-label="Files to convert">
+              <ul className="space-y-2" aria-label={t.filesToConvert}>
                 <AnimatePresence initial={false}>
                   {items.map((item) => (
                     <FileItem
@@ -236,7 +240,7 @@ export function Converter() {
                 </AnimatePresence>
               </ul>
               <p className="mt-4 hidden text-center text-xs text-muted-foreground sm:block">
-                Tip: drop more files anywhere on this card, or paste with{" "}
+                {t.tipDrop}{" "}
                 <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">
                   Ctrl
                 </kbd>{" "}
@@ -250,7 +254,7 @@ export function Converter() {
             {/* Settings */}
             <aside
               className="space-y-6 border-t p-4 sm:p-6 lg:border-l lg:border-t-0 lg:bg-muted/30"
-              aria-label="Output settings"
+              aria-label={t.outputSettings}
             >
               {kinds.map((kind) => (
                 <FormatSettings
@@ -273,7 +277,7 @@ export function Converter() {
         <div className="sticky bottom-0 z-10 flex flex-col-reverse gap-2 rounded-b-3xl border-t bg-card/95 p-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <p className="hidden text-sm text-muted-foreground sm:block">
             <Lock className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px" />
-            Files never leave your device
+            {t.neverLeave}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             {completed.length > 0 && !allDone && (
@@ -285,7 +289,7 @@ export function Converter() {
                 className="h-11 px-5"
               >
                 <Download />
-                Download {completed.length} ready
+                {t.downloadReady(completed.length)}
               </Button>
             )}
             {allDone ? (
@@ -297,8 +301,8 @@ export function Converter() {
               >
                 {isZipping ? <Loader2 className="animate-spin" /> : <Download />}
                 {completed.length === 1
-                  ? "Download file"
-                  : `Download all (${completed.length}) · .zip`}
+                  ? t.downloadFile
+                  : t.downloadAll(completed.length)}
               </Button>
             ) : (
               <Button
@@ -313,14 +317,16 @@ export function Converter() {
                 {isRunning ? (
                   <>
                     <Loader2 className="animate-spin" />
-                    Converting {convertingIndex === -1 ? "" : `${Math.min(currentIndex + 1, items.length)} of ${items.length}`}…
+                    {convertingIndex === -1
+                      ? t.convertingShort
+                      : t.converting(Math.min(currentIndex + 1, items.length), items.length)}
                   </>
                 ) : (
                   <>
-                    {failedCount > 0 && pending.length === failedCount
-                      ? "Retry"
-                      : "Convert"}{" "}
-                    {pending.length} {pending.length === 1 ? "file" : "files"}
+                    {t.convert(
+                      pending.length,
+                      failedCount > 0 && pending.length === failedCount
+                    )}
                     <ArrowRight />
                   </>
                 )}
@@ -341,7 +347,7 @@ export function Converter() {
           >
             <div className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg">
               <Plus className="h-4 w-4" />
-              Drop to add files
+              {t.dropToAdd}
             </div>
           </motion.div>
         )}
@@ -353,10 +359,14 @@ export function Converter() {
 function EmptyDropzone({
   onBrowse,
   isDragActive,
+  fromLabel,
 }: {
   onBrowse: () => void;
   isDragActive: boolean;
+  /** Input format a landing page is about, e.g. "PNG". */
+  fromLabel?: string;
 }) {
+  const t = useConverterMessages();
   return (
     <button
       type="button"
@@ -377,14 +387,18 @@ function EmptyDropzone({
         <Upload className="h-7 w-7" />
       </motion.span>
       <span className="mt-6 text-lg font-semibold tracking-tight sm:text-xl">
-        {isDragActive ? "Drop your files here" : "Drop images or videos here"}
+        {isDragActive
+          ? t.dropHere
+          : fromLabel
+          ? t.dropFormat(fromLabel)
+          : t.dropImagesOrVideos}
       </span>
       <span className="mt-1.5 text-sm text-muted-foreground">
-        or{" "}
+        {t.orBrowse}{" "}
         <span className="font-medium text-primary underline-offset-4 group-hover:underline">
-          browse your device
+          {t.browse}
         </span>{" "}
-        — add as many as you like
+        {t.addMany}
       </span>
       <span className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">

@@ -27,6 +27,22 @@ format picker, validation, "Supported formats" section and the engines
 (through the `src/lib/formats.ts` adapter) pick it up automatically. Set
 `supportsQuality: true` when the converter honours the quality setting.
 
+## SEO, i18n & AI discoverability
+
+- Every page lives under a locale: `/en/...` and `/es/...` (`src/app/[lang]`).
+  `src/proxy.ts` redirects unprefixed URLs using the `NEXT_LOCALE` cookie
+  (set by the language switcher) or `Accept-Language`. Site copy is in
+  `src/i18n/dictionaries.ts`; converter UI strings in
+  `src/i18n/converter-messages.ts`.
+- Conversion landing pages (`/en/png-to-jpg`, `/es/png-a-jpg`, …) are generated
+  statically from `src/config/formats.ts`: adding a format there creates its
+  pages, sitemap entries and `llms.txt` lines automatically. Add an entry to
+  `src/content/format-facts.ts` (EN + ES) so the pages get format-specific copy.
+- `sitemap.xml`, `robots.txt` (AI crawlers allowed), `llms.txt`,
+  `llms-full.txt`, per-page Open Graph images and JSON-LD are generated too.
+- Set `NEXT_PUBLIC_SITE_URL` to the production origin (falls back to
+  `VERCEL_PROJECT_PRODUCTION_URL`, then `https://wasmify.vercel.app`).
+
 ## Tech Stack
 
 - Next.js 15

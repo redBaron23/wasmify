@@ -109,13 +109,39 @@ function errorMessage(error: unknown): string {
   return "Something went wrong while converting this file.";
 }
 
+/** Pre-selected output, used by the conversion landing pages. */
+export interface ConverterPreset {
+  kind: MediaKind;
+  /** Output format id to select, e.g. "jpg". */
+  format: string;
+  /** Label of the input the page is about, e.g. "PNG" (copy only). */
+  fromLabel?: string;
+}
+
+function initialSettings(preset?: ConverterPreset): Record<MediaKind, KindSettings> {
+  if (!preset || !DEFAULT_SETTINGS[preset.kind]) return DEFAULT_SETTINGS;
+  return {
+    ...DEFAULT_SETTINGS,
+    [preset.kind]: { ...DEFAULT_SETTINGS[preset.kind], format: preset.format },
+  };
+}
+
 let idCounter = 0;
 const nextId = () => `f${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 
-export function useConversionQueue() {
+export function useConversionQueue(preset?: ConverterPreset) {
+  const presetKind = preset?.kind;
+  const presetFormat = preset?.format;
+  const defaults = useMemo(
+    () =>
+      initialSettings(
+        presetKind && presetFormat ? { kind: presetKind, format: presetFormat } : undefined
+      ),
+    [presetKind, presetFormat]
+  );
   const [items, setItems] = useState<QueueItem[]>([]);
   const [chosenSettings, setSettings] =
-    useState<Record<MediaKind, KindSettings>>(DEFAULT_SETTINGS);
+    useState<Record<MediaKind, KindSettings>>(defaults);
   const [isRunning, setIsRunning] = useState(false);
 
   const kinds = useMemo(
@@ -227,8 +253,8 @@ export function useConversionQueue() {
       prev.forEach(revoke);
       return [];
     });
-    setSettings(DEFAULT_SETTINGS);
-  }, []);
+    setSettings(defaults);
+  }, [defaults]);
 
   const markPreviewFailed = useCallback(
     (id: string) => patch(id, { previewState: "none" }),
