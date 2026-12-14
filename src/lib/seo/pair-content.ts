@@ -25,15 +25,14 @@ export interface PairContent {
 
 type T = (en: string, es: string) => string;
 
-function genericFacts(pair: ConversionPair, side: "from" | "to", locale: Locale): FormatFacts {
+function genericFacts(pair: ConversionPair, side: "from" | "to"): FormatFacts {
   const label = side === "from" ? pair.from.label : pair.to.label;
-  const kind = kindNames(locale, pair.kind);
   return {
     fullName: label,
     compression: "lossy",
     text: {
       en: { summary: `${label} is a common ${kindNames("en", pair.kind).singular} format.`, bestFor: [], drawbacks: [] },
-      es: { summary: `${label} es un formato de ${kind.singular} muy usado.`, bestFor: [], drawbacks: [] },
+      es: { summary: `${label} es un formato de ${kindNames("es", pair.kind).singular} muy usado.`, bestFor: [], drawbacks: [] },
     },
   };
 }
@@ -48,17 +47,19 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
   const t: T = (en, es) => (locale === "es" ? es : en);
   const A = pair.from.label;
   const B = pair.to.label;
-  const fa = getFormatFacts(pair.from.id) ?? genericFacts(pair, "from", locale);
-  const fb = getFormatFacts(pair.to.id) ?? genericFacts(pair, "to", locale);
+  const fa = getFormatFacts(pair.from.id) ?? genericFacts(pair, "from");
+  const fb = getFormatFacts(pair.to.id) ?? genericFacts(pair, "to");
   const ta = fa.text[locale];
   const tb = fb.text[locale];
-  const kind = kindNames(locale, pair.kind);
-  const isVideoEngine = pair.to.engine === "video";
+  // Every non-image output is produced by ffmpeg.wasm (video and audio).
+  const isFfmpeg = pair.to.engine !== "image";
   const toAudio = !!fb.audioOnly;
+  const isAudioOutput = pair.to.engine === "audio" || toAudio;
   const fromVideo = !!fa.hasVideo;
   const toVideo = !!fb.hasVideo;
   const gifToVideo = pair.from.id === "gif" && toVideo;
   const videoToGif = fromVideo && pair.to.id === "gif";
+  const extractAudio = fromVideo && toAudio;
   const fileWord = t("files", "archivos");
 
   // ------------------------------------------------------------- headings
@@ -68,7 +69,7 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
     `Convertir ${A} a ${B} gratis y sin subir archivos | Wasmify`
   );
 
-  const benefit = toAudio
+  const benefit = extractAudio
     ? t(`extract the audio track as ${B}`, `extraer la pista de audio como ${B}`)
     : fb.universal && !fa.universal
     ? t(`get ${B} files that open everywhere`, `obtener un ${B} que se abre en cualquier lado`)
@@ -92,15 +93,20 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
       `Drop your ${A} ${fileWord} on the converter, click it to browse, or paste with Ctrl+V. You can add many at once.`,
       `Soltá tus ${fileWord} ${A} en el conversor, hacé clic para buscarlos o pegalos con Ctrl+V. Podés agregar muchos a la vez.`
     ),
-    pair.to.supportsQuality
+    pair.to.supportsBitrate
+      ? t(
+          `Check that ${B} is selected as the output format and pick a bitrate (higher sounds better, lower makes smaller files).`,
+          `Verificá que ${B} esté elegido como formato de salida y elegí el bitrate (más alto suena mejor, más bajo ocupa menos).`
+        )
+      : pair.to.supportsQuality
       ? t(
           `Check that ${B} is selected as the output format and adjust the quality slider if you want smaller files.`,
           `Verificá que ${B} esté elegido como formato de salida y ajustá la calidad si querés archivos más livianos.`
         )
       : t(`Check that ${B} is selected as the output format.`, `Verificá que ${B} esté elegido como formato de salida.`),
     t(
-      `Click Convert. Each file is converted locally${isVideoEngine ? " with ffmpeg.wasm" : " with WebAssembly"}; progress is shown per file.`,
-      `Hacé clic en Convertir. Cada archivo se convierte localmente${isVideoEngine ? " con ffmpeg.wasm" : " con WebAssembly"} y ves el progreso de cada uno.`
+      `Click Convert. Each file is converted locally${isFfmpeg ? " with ffmpeg.wasm" : " with WebAssembly"}; progress is shown per file.`,
+      `Hacé clic en Convertir. Cada archivo se convierte localmente${isFfmpeg ? " con ffmpeg.wasm" : " con WebAssembly"} y ves el progreso de cada uno.`
     ),
     t(
       `Download each ${B} file, or all of them together as a .zip.`,
@@ -126,7 +132,7 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
       `For compatibility: ${B} opens on practically every device and app, while ${A} doesn't.`,
       `Por compatibilidad: ${B} se abre en prácticamente cualquier dispositivo y app, y ${A} no.`
     ));
-  if (toAudio)
+  if (extractAudio)
     when.push(t(
       `To keep only the sound of a video — music, a talk or a podcast — as a ${B} you can play anywhere.`,
       `Para quedarte solo con el sonido de un video —música, una charla o un podcast— en un ${B} que se reproduce en cualquier lado.`
@@ -141,7 +147,7 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
       `To turn a short clip into a looping animation you can paste anywhere GIFs are accepted.`,
       `Para convertir un clip corto en una animación en bucle que podés pegar en cualquier lugar donde se acepten GIFs.`
     ));
-  if (!toAudio && !gifToVideo && (fb.sizeRank ?? 3) < (fa.sizeRank ?? 3))
+  if (!extractAudio && !gifToVideo && (fb.sizeRank ?? 3) < (fa.sizeRank ?? 3))
     when.push(t(
       `To save space: ${B} files are usually smaller than ${A} for the same content.`,
       `Para ahorrar espacio: los archivos ${B} suelen pesar menos que los ${A} con el mismo contenido.`
@@ -151,7 +157,7 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
       `To speed up a website: lighter ${B} images load faster and improve Core Web Vitals such as LCP.`,
       `Para acelerar un sitio web: las imágenes ${B} más livianas cargan más rápido y mejoran las Core Web Vitals como el LCP.`
     ));
-  if (fb.compression === "lossless" && (fa.compression === "lossy" || fa.compression === "both") && !fb.audioOnly)
+  if (fb.compression === "lossless" && (fa.compression === "lossy" || fa.compression === "both") && !extractAudio)
     when.push(t(
       `To edit and re-save without adding more compression artifacts (it won't restore detail already lost in ${A}).`,
       `Para editar y volver a guardar sin sumar más artefactos de compresión (no recupera el detalle que ya se perdió en ${A}).`
@@ -207,26 +213,38 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
       `The SVG is rasterized at its own declared size (1024 px if it declares none); the result no longer scales without losing sharpness.`,
       `El SVG se rasteriza a su tamaño declarado (1024 px si no declara ninguno); el resultado ya no escala sin perder nitidez.`
     ));
-  if (toAudio)
+  if (extractAudio)
     notes.push(t(
-      `The video must contain an audio track. You can set the ${B} quality with the slider.`,
-      `El video tiene que tener una pista de audio. Podés ajustar la calidad del ${B} con el control deslizante.`
+      `The video must contain an audio track; the picture is discarded.`,
+      `El video tiene que tener una pista de audio; la imagen se descarta.`
     ));
   if (toVideo && fromVideo)
     notes.push(t(
       `You can change the resolution, frame rate and quality, or remove the sound, under “Advanced video options”.`,
       `Podés cambiar la resolución, los cuadros por segundo y la calidad, o quitar el sonido, en “Opciones avanzadas de video”.`
     ));
-  if (isVideoEngine)
+  if (isAudioOutput)
     notes.push(t(
-      `The first video conversion downloads the ffmpeg.wasm engine (about 30 MB) once; after that it's cached.`,
-      `La primera conversión de video descarga una sola vez el motor ffmpeg.wasm (unos 30 MB); después queda en caché.`
+      `Under “Audio options” you can change the sample rate and channels (stereo or mono), trim the audio and normalize the volume.`,
+      `En “Opciones de audio” podés cambiar la frecuencia de muestreo y los canales (estéreo o mono), recortar el audio y normalizar el volumen.`
     ));
-  if (fa.compression === "lossy" && fb.compression === "lossy" && !toAudio)
+  if (isFfmpeg)
     notes.push(t(
-      `Both formats are lossy. Use a high quality setting (80–90%) to keep the result close to the original.`,
-      `Ambos formatos son con pérdida. Usá una calidad alta (80–90 %) para que el resultado quede parecido al original.`
+      `The first video or audio conversion downloads the ffmpeg.wasm engine (about 30 MB) once; after that it's cached.`,
+      `La primera conversión de video o audio descarga una sola vez el motor ffmpeg.wasm (unos 30 MB); después queda en caché.`
     ));
+  if (fa.compression === "lossy" && fb.compression === "lossy" && !extractAudio)
+    notes.push(
+      isAudioOutput
+        ? t(
+            `Both formats are lossy, so each conversion loses a little quality. Choose a high bitrate (192 kbps or more) for music.`,
+            `Ambos formatos son con pérdida, así que cada conversión pierde un poco de calidad. Para música elegí un bitrate alto (192 kbps o más).`
+          )
+        : t(
+            `Both formats are lossy. Use a high quality setting (80–90%) to keep the result close to the original.`,
+            `Ambos formatos son con pérdida. Usá una calidad alta (80–90 %) para que el resultado quede parecido al original.`
+          )
+    );
 
   // ------------------------------------------------------------ comparison
   const yes = t("Yes", "Sí");
@@ -277,20 +295,26 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
   ];
 
   let qualityAnswer: string;
-  if (toAudio)
-    qualityAnswer = t(
-      `Only the audio is kept; the picture is discarded. ${B} is lossy, so pick a high quality setting for music.`,
-      `Solo se conserva el audio; la imagen se descarta. ${B} es con pérdida, así que elegí una calidad alta para música.`
-    );
+  if (extractAudio)
+    qualityAnswer =
+      fb.compression === "lossless" || fb.compression === "none"
+        ? t(
+            `Only the audio is kept; the picture is discarded. ${B} is lossless, so the sound is stored exactly as decoded from the video.`,
+            `Solo se conserva el audio; la imagen se descarta. ${B} es sin pérdida, así que el sonido se guarda tal cual se decodifica del video.`
+          )
+        : t(
+            `Only the audio is kept; the picture is discarded. ${B} is lossy, so pick a high bitrate for music.`,
+            `Solo se conserva el audio; la imagen se descarta. ${B} es con pérdida, así que elegí un bitrate alto para música.`
+          );
   else if (fb.compression === "lossless" || fb.compression === "none")
     qualityAnswer = t(
-      `No. ${B} is ${fb.compression === "none" ? "uncompressed" : "lossless"}, so the result keeps every pixel of the ${A}${pair.to.id === "ico" ? " (scaled to at most 256×256)" : ""}. The file may be larger, though.`,
-      `No. ${B} es ${fb.compression === "none" ? "sin compresión" : "sin pérdida"}, así que el resultado conserva cada píxel del ${A}${pair.to.id === "ico" ? " (reducido a 256×256 como máximo)" : ""}. Eso sí, el archivo puede pesar más.`
+      `No. ${B} is ${fb.compression === "none" ? "uncompressed" : "lossless"}, so the result keeps ${isAudioOutput ? "all the sound" : "every pixel"} of the ${A}${pair.to.id === "ico" ? " (scaled to at most 256×256)" : ""}. The file may be larger, though.`,
+      `No. ${B} es ${fb.compression === "none" ? "sin compresión" : "sin pérdida"}, así que el resultado conserva ${isAudioOutput ? "todo el sonido" : "cada píxel"} del ${A}${pair.to.id === "ico" ? " (reducido a 256×256 como máximo)" : ""}. Eso sí, el archivo puede pesar más.`
     );
   else
     qualityAnswer = t(
-      `${B} uses lossy compression, so some detail is discarded to make the file smaller. At the default quality the difference is hard to notice; raise the quality slider if you need it closer to the original.`,
-      `${B} usa compresión con pérdida, así que descarta algo de detalle para que el archivo pese menos. Con la calidad por defecto la diferencia casi no se nota; subí la calidad si lo necesitás más fiel al original.`
+      `${B} uses lossy compression, so some detail is discarded to make the file smaller. At the default setting the difference is hard to notice; raise the ${pair.to.supportsBitrate ? "bitrate" : "quality slider"} if you need it closer to the original.`,
+      `${B} usa compresión con pérdida, así que descarta algo de detalle para que el archivo pese menos. Con la configuración por defecto la diferencia casi no se nota; subí ${pair.to.supportsBitrate ? "el bitrate" : "la calidad"} si lo necesitás más fiel al original.`
     );
   faq.push({ q: t(`Will I lose quality converting ${A} to ${B}?`, `¿Pierdo calidad al convertir ${A} a ${B}?`), a: qualityAnswer });
 
@@ -313,13 +337,18 @@ export function buildPairContent(pair: ConversionPair, locale: Locale): PairCont
           ),
     });
 
-  if (isVideoEngine)
+  if (isFfmpeg)
     faq.push({
       q: t(`How long does converting ${A} to ${B} take?`, `¿Cuánto tarda convertir ${A} a ${B}?`),
-      a: t(
-        `It depends on the length and resolution of the ${kind.singular} and on your device. A short clip usually takes seconds; long or 4K videos can take minutes. Lowering the resolution or frame rate makes it faster.`,
-        `Depende de la duración y la resolución del ${kind.singular} y de tu dispositivo. Un clip corto suele tardar segundos; los videos largos o en 4K pueden tardar minutos. Bajar la resolución o los cuadros por segundo lo acelera.`
-      ),
+      a: isAudioOutput && !fromVideo
+        ? t(
+            `Usually just a few seconds: audio is light to encode. A full album or a long recording can take a minute or two on slower devices.`,
+            `Normalmente unos pocos segundos: el audio se codifica rápido. Un álbum completo o una grabación larga puede tardar uno o dos minutos en equipos lentos.`
+          )
+        : t(
+            `It depends on the length and resolution of the video and on your device. A short clip usually takes seconds; long or 4K videos can take minutes.${toVideo ? " Lowering the resolution or frame rate makes it faster." : ""}`,
+            `Depende de la duración y la resolución del video y de tu dispositivo. Un clip corto suele tardar segundos; los videos largos o en 4K pueden tardar minutos.${toVideo ? " Bajar la resolución o los cuadros por segundo lo acelera." : ""}`
+          ),
     });
 
   faq.push({

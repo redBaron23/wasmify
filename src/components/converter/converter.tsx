@@ -11,6 +11,7 @@ import {
   ImageIcon,
   Loader2,
   Lock,
+  Music,
   Plus,
   RotateCcw,
   Upload,
@@ -65,7 +66,8 @@ export function Converter({ preset }: ConverterProps = {}) {
           {
             description: t.rejectedHint(
               formatList(getInputFormats("image")),
-              formatList(getInputFormats("video"))
+              formatList(getInputFormats("video")),
+              formatList(getInputFormats("audio"))
             ),
           }
         );
@@ -235,6 +237,7 @@ export function Converter({ preset }: ConverterProps = {}) {
                       disabled={isRunning}
                       onRemove={() => queue.removeItem(item.id)}
                       onPreviewError={() => queue.markPreviewFailed(item.id)}
+                      onDuration={(d) => queue.setDuration(item.id, d)}
                     />
                   ))}
                 </AnimatePresence>
@@ -391,7 +394,7 @@ function EmptyDropzone({
           ? t.dropHere
           : fromLabel
           ? t.dropFormat(fromLabel)
-          : t.dropImagesOrVideos}
+          : t.dropAny}
       </span>
       <span className="mt-1.5 text-sm text-muted-foreground">
         {t.orBrowse}{" "}
@@ -408,6 +411,10 @@ function EmptyDropzone({
         <span className="inline-flex items-center gap-1.5">
           <Film className="h-3.5 w-3.5" />
           {formatList(getInputFormats("video"))}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <Music className="h-3.5 w-3.5" />
+          {formatList(getInputFormats("audio"))}
         </span>
       </span>
     </button>

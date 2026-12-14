@@ -570,6 +570,75 @@ export const FORMAT_FACTS: Record<string, FormatFacts> = {
       },
     },
   },
+  wma: {
+    fullName: "Windows Media Audio",
+    year: 1999,
+    creator: "Microsoft",
+    compression: "lossy",
+    universal: false,
+    sizeRank: 2,
+    audioOnly: true,
+    text: {
+      en: {
+        summary:
+          "WMA (Windows Media Audio) is Microsoft's audio format from 1999, common in older Windows Media Player libraries. Phones, Macs, browsers and most modern apps can't play it, so WMA files are usually converted to MP3 or M4A.",
+        bestFor: ["legacy Windows Media Player libraries"],
+        drawbacks: ["not playable in browsers, on Macs or most phones", "largely abandoned format"],
+      },
+      es: {
+        summary:
+          "WMA (Windows Media Audio) es el formato de audio de Microsoft de 1999, común en bibliotecas antiguas de Windows Media Player. Los teléfonos, las Mac, los navegadores y la mayoría de las apps modernas no lo reproducen, por eso se suele convertir a MP3 o M4A.",
+        bestFor: ["bibliotecas antiguas de Windows Media Player"],
+        drawbacks: ["no se reproduce en navegadores, Mac ni la mayoría de los teléfonos", "formato prácticamente abandonado"],
+      },
+    },
+  },
+  aiff: {
+    fullName: "Audio Interchange File Format",
+    year: 1988,
+    creator: "Apple",
+    compression: "none",
+    universal: false,
+    sizeRank: 5,
+    audioOnly: true,
+    text: {
+      en: {
+        summary:
+          "AIFF (Audio Interchange File Format) is Apple's uncompressed PCM audio format, the Mac counterpart of WAV. It's used in music production and by apps like Logic Pro and GarageBand, with files of about 10 MB per minute of CD-quality stereo.",
+        bestFor: ["music production on Mac", "lossless masters", "Logic Pro and GarageBand"],
+        drawbacks: ["very large files", "less supported outside Apple software"],
+      },
+      es: {
+        summary:
+          "AIFF (Audio Interchange File Format) es el formato de audio PCM sin compresión de Apple, el equivalente en Mac del WAV. Se usa en producción musical y en apps como Logic Pro y GarageBand, y ocupa unos 10 MB por minuto en estéreo con calidad de CD.",
+        bestFor: ["producción musical en Mac", "másters sin pérdida", "Logic Pro y GarageBand"],
+        drawbacks: ["archivos muy pesados", "menos soporte fuera del software de Apple"],
+      },
+    },
+  },
+  weba: {
+    fullName: "WebM Audio",
+    year: 2010,
+    creator: "Google",
+    compression: "lossy",
+    universal: false,
+    sizeRank: 1,
+    audioOnly: true,
+    text: {
+      en: {
+        summary:
+          "WebM audio (.weba) is an audio-only WebM file, usually with Opus or Vorbis audio. Browsers produce it when recording from the microphone (for example with the MediaRecorder API), but many players and phones can't open it.",
+        bestFor: ["audio recorded in the browser", "small web audio files"],
+        drawbacks: ["many players and editors can't open it"],
+      },
+      es: {
+        summary:
+          "WebM audio (.weba) es un archivo WebM solo de audio, normalmente con audio Opus o Vorbis. Los navegadores lo generan al grabar desde el micrófono (por ejemplo, con la API MediaRecorder), pero muchos reproductores y teléfonos no lo abren.",
+        bestFor: ["audio grabado en el navegador", "archivos de audio web livianos"],
+        drawbacks: ["muchos reproductores y editores no lo abren"],
+      },
+    },
+  },
 };
 
 export function getFormatFacts(id: string): FormatFacts | undefined {

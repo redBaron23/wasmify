@@ -9,10 +9,10 @@ import type { Locale } from "./config";
 
 const en = {
   meta: {
-    homeTitle: "Free Image & Video Converter — Private, In Your Browser | Wasmify",
+    homeTitle: "Free Image, Video & Audio Converter — Private, In Your Browser | Wasmify",
     homeDescription:
-      "Convert images (JPG, PNG, WebP, AVIF, HEIC, GIF…) and videos (MP4, WebM, MOV, MKV…) for free, directly in your browser. Nothing is uploaded: files are converted on your device with WebAssembly.",
-    ogAlt: "Wasmify — private image and video converter that runs in your browser",
+      "Convert images (JPG, PNG, WebP, AVIF, HEIC, GIF…) videos (MP4, WebM, MOV, MKV…) and audio (MP3, WAV, FLAC, M4A…) for free, directly in your browser. Nothing is uploaded: files are converted on your device with WebAssembly.",
+    ogAlt: "Wasmify — private image, video and audio converter that runs in your browser",
   },
   nav: {
     skip: "Skip to content",
@@ -32,7 +32,7 @@ const en = {
   } as Record<string, { singular: string; plural: string; title: string }>,
   home: {
     badge: "Runs 100% in your browser",
-    h1a: "Convert images & videos",
+    h1a: "Convert images, videos & audio",
     h1b: "without uploading them",
     subtitle:
       "Drop your files, pick a format, download. Everything happens on your device, so it's private, fast and free.",
@@ -43,7 +43,7 @@ const en = {
     ],
     whatTitle: "What is Wasmify?",
     whatText:
-      "Wasmify is a free, open-source file converter that runs entirely in your web browser. It converts images with a Rust image encoder compiled to WebAssembly and videos with ffmpeg compiled to WebAssembly, so your files are processed on your own device and never uploaded to a server.",
+      "Wasmify is a free, open-source file converter that runs entirely in your web browser. It converts images with a Rust image encoder compiled to WebAssembly, and videos and audio with ffmpeg compiled to WebAssembly, so your files are processed on your own device and never uploaded to a server.",
     formatsTitle: "Supported formats",
     formatsText: "Drop any of these in, get any of these out.",
     convertFrom: "Convert from",
@@ -64,7 +64,7 @@ const en = {
       },
       {
         q: "Can I convert several files at once?",
-        a: "Yes. Drop or paste as many files as you like, choose one output format for images and one for videos, then download them one by one or all together as a .zip.",
+        a: "Yes. Drop or paste as many files as you like, choose an output format for each type (images, videos, audio), then download them one by one or all together as a .zip.",
       },
       {
         q: "Why does the first video take longer?",
@@ -91,8 +91,8 @@ const en = {
     title: "How Wasmify works: private, local file conversion with WebAssembly",
     metaTitle: "How It Works & Privacy — Local Conversion with WebAssembly | Wasmify",
     metaDescription:
-      "Wasmify converts images and videos inside your browser with WebAssembly (Rust and ffmpeg). Files are never uploaded. Learn how local processing works and why it's private.",
-    lead: "Short answer: Wasmify never uploads your files. The page downloads the conversion code once, and your browser runs it on your own device with WebAssembly. Your images and videos stay in your computer's or phone's memory from the moment you drop them until you download the result.",
+      "Wasmify converts images, videos and audio inside your browser with WebAssembly (Rust and ffmpeg). Files are never uploaded. Learn how local processing works and why it's private.",
+    lead: "Short answer: Wasmify never uploads your files. The page downloads the conversion code once, and your browser runs it on your own device with WebAssembly. Your images, videos and audio stay in your computer's or phone's memory from the moment you drop them until you download the result.",
     sections: [
       {
         id: "local",
@@ -110,7 +110,7 @@ const en = {
           "WebAssembly (Wasm) is a W3C standard that lets browsers run compiled code from languages like Rust and C at near-native speed, inside the same security sandbox as JavaScript.",
         body: [
           "Wasmify's image engine is written in Rust using the open-source `image` crate and compiled to WebAssembly. Formats the Rust decoder doesn't read (AVIF and SVG input) are decoded by the browser first, and iPhone HEIC photos are decoded with heic2any.",
-          "Video and audio conversions use ffmpeg.wasm, the FFmpeg multimedia toolkit compiled to WebAssembly. It produces MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV, animated GIF and MP3.",
+          "Video and audio conversions use ffmpeg.wasm, the FFmpeg multimedia toolkit compiled to WebAssembly. It produces MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV and animated GIF video, and MP3, M4A (AAC), OGG (Vorbis), Opus, WAV and FLAC audio — including audio extracted from videos.",
         ],
       },
       {
@@ -120,7 +120,7 @@ const en = {
           "Yes. Wasmify has no accounts, no file storage and no server-side processing, so there's nothing to leak or retain.",
         body: [
           "You can verify it yourself: open your browser's developer tools, go to the Network tab and convert a file — no request carries your file. The full source code is public on GitHub.",
-          "The only downloads are the app itself and, the first time you convert a video, the ffmpeg.wasm engine (about 30 MB), which your browser then caches.",
+          "The only downloads are the app itself and, the first time you convert a video or audio file, the ffmpeg.wasm engine (about 30 MB), which your browser then caches.",
         ],
       },
       {
@@ -136,17 +136,17 @@ const en = {
     ],
     stepsTitle: "Converting a file, step by step",
     steps: [
-      "Drop, browse or paste one or more images or videos onto the converter.",
-      "Choose the output format (and optional quality, resolution or frame rate).",
+      "Drop, browse or paste one or more images, videos or audio files onto the converter.",
+      "Choose the output format (and optional quality, resolution, frame rate, bitrate or trim).",
       "Click Convert. Your browser converts each file locally with WebAssembly.",
       "Download the files one by one or all together as a .zip.",
     ],
   },
   formatsPage: {
     title: "Supported formats and conversions",
-    metaTitle: "Supported Formats — Every Image & Video Conversion | Wasmify",
+    metaTitle: "Supported Formats — Every Image, Video & Audio Conversion | Wasmify",
     metaDescription:
-      "Every format Wasmify converts in your browser: JPG, PNG, WebP, AVIF, HEIC, GIF, SVG, TIFF, ICO, MP4, WebM, MOV, MKV, AVI and MP3, with a page for each conversion.",
+      "Every format Wasmify converts in your browser: JPG, PNG, WebP, AVIF, HEIC, GIF, SVG, TIFF, ICO, MP4, WebM, MOV, MKV, AVI, MP3, WAV, FLAC, M4A, OGG, Opus and more, with a page for each conversion.",
     lead: (inputs: number, outputs: number, pairs: number) =>
       `Wasmify reads ${inputs} input formats and writes ${outputs} output formats, for a total of ${pairs} supported conversions. Every conversion runs locally in your browser.`,
     inputs: "Input formats",
@@ -182,10 +182,10 @@ export type Dictionary = typeof en;
 
 const es: Dictionary = {
   meta: {
-    homeTitle: "Conversor de imágenes y videos gratis — Privado, en tu navegador | Wasmify",
+    homeTitle: "Conversor de imágenes, videos y audio gratis — Privado, en tu navegador | Wasmify",
     homeDescription:
-      "Convertí imágenes (JPG, PNG, WebP, AVIF, HEIC, GIF…) y videos (MP4, WebM, MOV, MKV…) gratis, directamente en tu navegador. No se sube nada: los archivos se convierten en tu dispositivo con WebAssembly.",
-    ogAlt: "Wasmify — conversor privado de imágenes y videos que funciona en tu navegador",
+      "Convertí imágenes (JPG, PNG, WebP, AVIF, HEIC, GIF…) videos (MP4, WebM, MOV, MKV…) y audio (MP3, WAV, FLAC, M4A…) gratis, directamente en tu navegador. No se sube nada: los archivos se convierten en tu dispositivo con WebAssembly.",
+    ogAlt: "Wasmify — conversor privado de imágenes, videos y audio que funciona en tu navegador",
   },
   nav: {
     skip: "Saltar al contenido",
@@ -205,7 +205,7 @@ const es: Dictionary = {
   },
   home: {
     badge: "Funciona 100 % en tu navegador",
-    h1a: "Convertí imágenes y videos",
+    h1a: "Convertí imágenes, videos y audio",
     h1b: "sin subirlos a ningún lado",
     subtitle:
       "Soltá tus archivos, elegí un formato y descargá. Todo pasa en tu dispositivo: es privado, rápido y gratis.",
@@ -216,7 +216,7 @@ const es: Dictionary = {
     ],
     whatTitle: "¿Qué es Wasmify?",
     whatText:
-      "Wasmify es un conversor de archivos gratuito y de código abierto que funciona por completo en tu navegador. Convierte imágenes con un codificador escrito en Rust y compilado a WebAssembly, y videos con ffmpeg compilado a WebAssembly, así que tus archivos se procesan en tu propio dispositivo y nunca se suben a un servidor.",
+      "Wasmify es un conversor de archivos gratuito y de código abierto que funciona por completo en tu navegador. Convierte imágenes con un codificador escrito en Rust y compilado a WebAssembly, y videos y audio con ffmpeg compilado a WebAssembly, así que tus archivos se procesan en tu propio dispositivo y nunca se suben a un servidor.",
     formatsTitle: "Formatos compatibles",
     formatsText: "Soltá cualquiera de estos y obtené cualquiera de estos.",
     convertFrom: "Convertir desde",
@@ -237,7 +237,7 @@ const es: Dictionary = {
       },
       {
         q: "¿Puedo convertir varios archivos a la vez?",
-        a: "Sí. Soltá o pegá todos los archivos que quieras, elegí un formato de salida para las imágenes y otro para los videos, y descargalos de a uno o todos juntos en un .zip.",
+        a: "Sí. Soltá o pegá todos los archivos que quieras, elegí un formato de salida para cada tipo (imágenes, videos, audio) y descargalos de a uno o todos juntos en un .zip.",
       },
       {
         q: "¿Por qué el primer video tarda más?",
@@ -264,8 +264,8 @@ const es: Dictionary = {
     title: "Cómo funciona Wasmify: conversión privada y local con WebAssembly",
     metaTitle: "Cómo funciona y privacidad — Conversión local con WebAssembly | Wasmify",
     metaDescription:
-      "Wasmify convierte imágenes y videos dentro de tu navegador con WebAssembly (Rust y ffmpeg). Los archivos nunca se suben. Conocé cómo funciona el procesamiento local y por qué es privado.",
-    lead: "Respuesta corta: Wasmify nunca sube tus archivos. La página descarga una vez el código de conversión y tu navegador lo ejecuta en tu propio dispositivo con WebAssembly. Tus imágenes y videos se quedan en la memoria de tu computadora o teléfono desde que los soltás hasta que descargás el resultado.",
+      "Wasmify convierte imágenes, videos y audio dentro de tu navegador con WebAssembly (Rust y ffmpeg). Los archivos nunca se suben. Conocé cómo funciona el procesamiento local y por qué es privado.",
+    lead: "Respuesta corta: Wasmify nunca sube tus archivos. La página descarga una vez el código de conversión y tu navegador lo ejecuta en tu propio dispositivo con WebAssembly. Tus imágenes, videos y audios se quedan en la memoria de tu computadora o teléfono desde que los soltás hasta que descargás el resultado.",
     sections: [
       {
         id: "local",
@@ -283,7 +283,7 @@ const es: Dictionary = {
           "WebAssembly (Wasm) es un estándar del W3C que permite a los navegadores ejecutar código compilado de lenguajes como Rust y C a velocidad casi nativa, dentro del mismo entorno aislado (sandbox) que JavaScript.",
         body: [
           "El motor de imágenes de Wasmify está escrito en Rust con la librería de código abierto `image` y compilado a WebAssembly. Los formatos que el decodificador de Rust no lee (AVIF y SVG de entrada) los decodifica primero el navegador, y las fotos HEIC del iPhone se decodifican con heic2any.",
-          "Las conversiones de video y audio usan ffmpeg.wasm, el kit multimedia FFmpeg compilado a WebAssembly. Genera MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV, GIF animado y MP3.",
+          "Las conversiones de video y audio usan ffmpeg.wasm, el kit multimedia FFmpeg compilado a WebAssembly. Genera video MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV y GIF animado, y audio MP3, M4A (AAC), OGG (Vorbis), Opus, WAV y FLAC, incluido el audio extraído de videos.",
         ],
       },
       {
@@ -293,7 +293,7 @@ const es: Dictionary = {
           "Sí. Wasmify no tiene cuentas, ni almacenamiento de archivos, ni procesamiento en servidores, así que no hay nada que se pueda filtrar o guardar.",
         body: [
           "Podés comprobarlo vos mismo: abrí las herramientas de desarrollo del navegador, andá a la pestaña Red (Network) y convertí un archivo: ninguna solicitud lleva tu archivo. Todo el código fuente es público en GitHub.",
-          "Lo único que se descarga es la propia app y, la primera vez que convertís un video, el motor ffmpeg.wasm (unos 30 MB), que luego queda en la caché del navegador.",
+          "Lo único que se descarga es la propia app y, la primera vez que convertís un video o un audio, el motor ffmpeg.wasm (unos 30 MB), que luego queda en la caché del navegador.",
         ],
       },
       {
@@ -309,17 +309,17 @@ const es: Dictionary = {
     ],
     stepsTitle: "Convertir un archivo, paso a paso",
     steps: [
-      "Soltá, buscá o pegá una o más imágenes o videos en el conversor.",
-      "Elegí el formato de salida (y, si querés, la calidad, la resolución o los cuadros por segundo).",
+      "Soltá, buscá o pegá una o más imágenes, videos o audios en el conversor.",
+      "Elegí el formato de salida (y, si querés, la calidad, la resolución, los cuadros por segundo, el bitrate o un recorte).",
       "Hacé clic en Convertir. Tu navegador convierte cada archivo localmente con WebAssembly.",
       "Descargá los archivos de a uno o todos juntos en un .zip.",
     ],
   },
   formatsPage: {
     title: "Formatos y conversiones compatibles",
-    metaTitle: "Formatos compatibles — Todas las conversiones de imagen y video | Wasmify",
+    metaTitle: "Formatos compatibles — Todas las conversiones de imagen, video y audio | Wasmify",
     metaDescription:
-      "Todos los formatos que Wasmify convierte en tu navegador: JPG, PNG, WebP, AVIF, HEIC, GIF, SVG, TIFF, ICO, MP4, WebM, MOV, MKV, AVI y MP3, con una página para cada conversión.",
+      "Todos los formatos que Wasmify convierte en tu navegador: JPG, PNG, WebP, AVIF, HEIC, GIF, SVG, TIFF, ICO, MP4, WebM, MOV, MKV, AVI, MP3, WAV, FLAC, M4A, OGG, Opus y más, con una página para cada conversión.",
     lead: (inputs: number, outputs: number, pairs: number) =>
       `Wasmify lee ${inputs} formatos de entrada y genera ${outputs} formatos de salida, en total ${pairs} conversiones compatibles. Todas se hacen localmente en tu navegador.`,
     inputs: "Formatos de entrada",

@@ -138,7 +138,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </h2>
             <p className="mt-2 text-muted-foreground">{t.formatsText}</p>
           </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(MEDIA_KINDS) as MediaKind[]).map((kind) => {
               const Icon = KIND_ICONS[kind] ?? ImageIcon;
               return (

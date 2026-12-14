@@ -17,7 +17,7 @@ function header(): string[] {
   return [
     "# Wasmify",
     "",
-    "> Wasmify is a free, open-source image and video converter that runs entirely in the web browser. Files are converted on the user's device with WebAssembly (a Rust image encoder and ffmpeg.wasm) and are never uploaded to a server. No sign-up, no watermarks, no file limits.",
+    "> Wasmify is a free, open-source image, video and audio converter that runs entirely in the web browser. Files are converted on the user's device with WebAssembly (a Rust image encoder and ffmpeg.wasm) and are never uploaded to a server. No sign-up, no watermarks, no file limits.",
     "",
     `- Website: ${SITE_URL}`,
     `- Languages: English (${absoluteUrl("/en")}), Spanish (${absoluteUrl("/es")})`,
@@ -34,7 +34,8 @@ function header(): string[] {
     "Key facts:",
     "- Privacy: there is no upload step and no conversion server; conversion works offline once the page has loaded.",
     "- Images: Rust `image` crate compiled to WebAssembly, run in a Web Worker. AVIF and SVG inputs are decoded by the browser; HEIC with heic2any. Transparent areas become white in JPG. ICO output is at most 256×256.",
-    "- Video: ffmpeg.wasm (single-threaded core). MP4 = H.264 + AAC, WebM = VP8 + Opus, plus MOV, animated GIF and MP3 audio extraction. Resolution, frame rate, quality and audio can be adjusted. The engine (~30 MB) is downloaded on the first video conversion and cached.",
+    "- Video: ffmpeg.wasm (single-threaded core). MP4 = H.264 + AAC, WebM = VP8 + Opus, plus MOV and animated GIF. Resolution, frame rate, quality and audio can be adjusted. The engine (~30 MB) is downloaded on the first video conversion and cached.",
+    "- Audio: ffmpeg.wasm reads MP3, WAV, OGG, Opus, AAC, M4A, FLAC, WMA, AIFF and WebM audio and writes MP3, M4A (AAC), OGG (Vorbis), Opus, WAV and FLAC, with bitrate, sample rate, channels, trim and loudness normalization (EBU R128). The same audio outputs can be extracted from any video.",
     "- Batch conversion with per-file progress and .zip download. Works on desktop and mobile browsers.",
     "",
     "## Main pages",
