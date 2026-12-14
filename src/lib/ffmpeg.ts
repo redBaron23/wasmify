@@ -1,0 +1,251 @@
+import type { FFmpeg } from "@ffmpeg/ffmpeg";
+import { getExtension } from "./formats";
+
+/**
+ * One shared, lazily loaded ffmpeg.wasm instance for the video and audio
+ * engines. Nothing here runs (and nothing is downloaded) until the first
+ * video/audio conversion calls `initFFmpeg()`.
+ *
+ * ffmpeg.wasm assets are served from /public/ffmpeg (copied from node_modules
+ * by scripts/copy-ffmpeg-assets.mjs).
+ *
+ * We pass our own `classWorkerURL` instead of letting the bundler pick up the
+ * worker inside @ffmpeg/ffmpeg: once webpack bundles that worker it rewrites
+ * its `import(coreURL)` into webpack's module loader, which fails at runtime
+ * with `Cannot find module 'blob:...'`. The single-threaded core is used, so
+ * no SharedArrayBuffer and no COOP/COEP headers are needed.
+ */
+const FFMPEG_BASE_PATH = "/ffmpeg";
+
+let ffmpegInstance: FFmpeg | null = null;
+let loadPromise: Promise<FFmpeg> | null = null;
+
+/** Rolling buffer of ffmpeg log lines, used for probing and error messages. */
+let logLines: string[] = [];
+const MAX_LOG_LINES = 400;
+
+/** Serialises jobs: the single ffmpeg instance can only run one at a time. */
+let queue: Promise<unknown> = Promise.resolve();
+
+function assetURL(file: string): string {
+  return new URL(`${FFMPEG_BASE_PATH}/${file}`, window.location.href).href;
+}
+
+export async function initFFmpeg(): Promise<FFmpeg> {
+  if (ffmpegInstance) return ffmpegInstance;
+  if (loadPromise) return loadPromise;
+
+  loadPromise = (async () => {
+    const { FFmpeg } = await import("@ffmpeg/ffmpeg");
+    const ffmpeg = new FFmpeg();
+
+    ffmpeg.on("log", ({ message }) => {
+      logLines.push(message);
+      if (logLines.length > MAX_LOG_LINES)
+        logLines.splice(0, logLines.length - MAX_LOG_LINES);
+    });
+
+    await ffmpeg.load({
+      classWorkerURL: assetURL("worker.js"),
+      coreURL: assetURL("ffmpeg-core.js"),
+      wasmURL: assetURL("ffmpeg-core.wasm"),
+    });
+
+    ffmpegInstance = ffmpeg;
+    return ffmpeg;
+  })();
+
+  try {
+    return await loadPromise;
+  } catch (error) {
+    loadPromise = null;
+    console.error("Failed to load ffmpeg.wasm:", error);
+    throw new Error(
+      "Could not load the media engine (ffmpeg.wasm). Check your connection and try again."
+    );
+  }
+}
+
+/** Drops the instance so the next conversion starts from a fresh worker. */
+export function resetFFmpeg() {
+  try {
+    ffmpegInstance?.terminate();
+  } catch {
+    // ignore
+  }
+  ffmpegInstance = null;
+  loadPromise = null;
+}
+
+export function clearLog() {
+  logLines = [];
+}
+
+export function lastErrorLine(): string {
+  return logLines
+    .filter((l) => /error|invalid|not found|unsupported|failed/i.test(l))
+    .slice(-2)
+    .join(" ")
+    .trim();
+}
+
+export interface ProbeInfo {
+  duration?: number; // seconds
+  fps?: number;
+  width?: number;
+  height?: number;
+  sampleRate?: number;
+  channels?: number;
+  hasVideo: boolean;
+  hasAudio: boolean;
+}
+
+export function parseTimestamp(value: string): number | undefined {
+  const m = /(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(value);
+  if (!m) return undefined;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/** Video streams that are really cover art (MP3/M4A/FLAC artwork). */
+const COVER_ART = /\(attached pic\)/;
+
+export async function probe(ffmpeg: FFmpeg, inputFile: string): Promise<ProbeInfo> {
+  clearLog();
+  // With no output file ffmpeg exits with an error, but still prints the
+  // stream information we need.
+  await ffmpeg.exec(["-hide_banner", "-i", inputFile]);
+  const lines = logLines.slice();
+
+  const videoLine = lines.find((l) => /Stream #.*Video:/.test(l) && !COVER_ART.test(l));
+  const audioLine = lines.find((l) => /Stream #.*Audio:/.test(l));
+  const info: ProbeInfo = { hasVideo: !!videoLine, hasAudio: !!audioLine };
+
+  const durationMatch = /Duration:\s*([\d:.]+)/.exec(lines.join("\n"));
+  if (durationMatch) info.duration = parseTimestamp(durationMatch[1]);
+
+  if (videoLine) {
+    const size = /,\s*(\d{2,5})x(\d{2,5})/.exec(videoLine);
+    if (size) {
+      info.width = Number(size[1]);
+      info.height = Number(size[2]);
+    }
+    const fps = /([\d.]+)\s*fps/.exec(videoLine) || /([\d.]+)\s*tbr/.exec(videoLine);
+    if (fps) info.fps = Number(fps[1]);
+  }
+  if (audioLine) {
+    const rate = /(\d{4,6}) Hz/.exec(audioLine);
+    if (rate) info.sampleRate = Number(rate[1]);
+    if (/\bmono\b/.test(audioLine)) info.channels = 1;
+    else if (/\bstereo\b/.test(audioLine)) info.channels = 2;
+    else {
+      const ch = /(\d+) channels/.exec(audioLine);
+      if (ch) info.channels = Number(ch[1]);
+    }
+  }
+  return info;
+}
+
+export interface FFmpegJob {
+  file: File;
+  format: string;
+  onProgress: (progress: number) => void;
+  /** Builds the ffmpeg arguments once the input has been probed. */
+  buildArgs: (input: string, output: string, info: ProbeInfo) => string[];
+  /** Seconds of media the output will contain, for progress (defaults to the input's). */
+  outputDuration?: (info: ProbeInfo) => number | undefined;
+  mimeType: string;
+}
+
+/**
+ * Loads ffmpeg (once), writes the input, probes it, runs the job and returns
+ * the output. Progress: 0-10% loading/probing, 10-98% encoding (from the
+ * encoder's `time=` vs. the expected duration), 100% done.
+ */
+export function runFFmpegJob(job: FFmpegJob): Promise<Blob> {
+  const run = queue.then(() => runJob(job));
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function runJob({
+  file,
+  format,
+  onProgress,
+  buildArgs,
+  outputDuration,
+  mimeType,
+}: FFmpegJob): Promise<Blob> {
+  onProgress(1);
+  const ffmpeg = await initFFmpeg();
+  onProgress(5);
+
+  const inputExt = getExtension(file.name).replace(/[^a-z0-9]/g, "") || "bin";
+  const inputFile = `input.${inputExt}`;
+  const outputFile = `output.${format}`;
+
+  const { fetchFile } = await import("@ffmpeg/util");
+  await ffmpeg.writeFile(inputFile, await fetchFile(file));
+  onProgress(8);
+
+  let succeeded = false;
+  try {
+    const info = await probe(ffmpeg, inputFile);
+    onProgress(10);
+
+    const args = buildArgs(inputFile, outputFile, info);
+    const duration = outputDuration?.(info) ?? info.duration;
+
+    let current = 10;
+    const report = (ratio: number) => {
+      if (!Number.isFinite(ratio) || ratio <= 0) return;
+      const value = 10 + Math.min(ratio, 1) * 88;
+      if (value > current) {
+        current = value;
+        onProgress(Math.round(value));
+      }
+    };
+    const onLog = ({ message }: { message: string }) => {
+      if (!duration) return;
+      const m = /time=\s*([\d:.]+)/.exec(message);
+      const t = m && parseTimestamp(m[1]);
+      if (t) report(t / duration);
+    };
+    // ffmpeg.wasm's own ratio is relative to the input, so it is only a
+    // fallback when we have no duration of our own.
+    const onFFProgress = ({ progress }: { progress: number }) => {
+      if (!duration) report(progress);
+    };
+    ffmpeg.on("log", onLog);
+    ffmpeg.on("progress", onFFProgress);
+
+    clearLog();
+    let code: number;
+    try {
+      code = await ffmpeg.exec(args);
+    } finally {
+      ffmpeg.off("log", onLog);
+      ffmpeg.off("progress", onFFProgress);
+    }
+
+    if (code !== 0) {
+      const detail = lastErrorLine();
+      throw new Error(`ffmpeg failed (exit code ${code})${detail ? `: ${detail}` : ""}`);
+    }
+
+    const data = await ffmpeg.readFile(outputFile);
+    const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(data);
+    if (bytes.byteLength === 0) throw new Error("ffmpeg produced an empty file");
+
+    succeeded = true;
+    onProgress(100);
+    return new Blob([bytes as BlobPart], { type: mimeType });
+  } finally {
+    if (succeeded) {
+      await ffmpeg.deleteFile(inputFile).catch(() => {});
+      await ffmpeg.deleteFile(outputFile).catch(() => {});
+    } else {
+      // A failed run can leave the wasm instance in a bad state; start fresh.
+      resetFFmpeg();
+    }
+  }
+}

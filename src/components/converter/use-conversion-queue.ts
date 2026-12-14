@@ -9,14 +9,19 @@ import {
   useState,
 } from "react";
 import {
+  AUTO,
   DEFAULT_QUALITY,
+  MEDIA_KINDS,
   MediaKind,
   ORIGINAL,
   findInputFormat,
   getDefaultOutputFormat,
+  getOutputFormat,
   getOutputFormats,
 } from "@/config/formats";
-import type { ConversionSettings } from "@/lib/media-converter";
+import type { ConversionSettings } from "@/lib/convert";
+
+const ALL_KINDS = Object.keys(MEDIA_KINDS) as MediaKind[];
 
 export type ItemStatus = "queued" | "converting" | "done" | "error";
 
@@ -27,6 +32,14 @@ export interface KindSettings {
   resolution: string;
   fps: string;
   preserveAudio: boolean;
+  /** Audio outputs only (audio files, or audio extracted from videos). */
+  bitrate: string;
+  sampleRate: string;
+  channels: string;
+  /** Trim range as typed by the user ("1:30", "90", "" = none). */
+  trimStart: string;
+  trimEnd: string;
+  normalize: boolean;
 }
 
 export interface QueueItem {
@@ -38,6 +51,8 @@ export interface QueueItem {
   formatLabel: string;
   previewUrl?: string;
   previewState: "loading" | "ready" | "none";
+  /** Seconds, when the browser could read it from the file's metadata. */
+  duration?: number;
   status: ItemStatus;
   progress: number;
   error?: string;
@@ -50,28 +65,57 @@ export interface QueueItem {
   };
 }
 
-export const DEFAULT_SETTINGS: Record<MediaKind, KindSettings> = {
-  image: {
-    format: getDefaultOutputFormat("image").id,
-    quality: DEFAULT_QUALITY.image,
-    resolution: ORIGINAL,
-    fps: ORIGINAL,
-    preserveAudio: true,
-  },
-  video: {
-    format: getDefaultOutputFormat("video").id,
-    quality: DEFAULT_QUALITY.video,
-    resolution: ORIGINAL,
-    fps: ORIGINAL,
-    preserveAudio: true,
-  },
-};
+const defaultsFor = (kind: MediaKind): KindSettings => ({
+  format: getDefaultOutputFormat(kind).id,
+  quality: DEFAULT_QUALITY[kind],
+  resolution: ORIGINAL,
+  fps: ORIGINAL,
+  preserveAudio: true,
+  bitrate: AUTO,
+  sampleRate: ORIGINAL,
+  channels: ORIGINAL,
+  trimStart: "",
+  trimEnd: "",
+  normalize: false,
+});
+
+export const DEFAULT_SETTINGS = Object.fromEntries(
+  ALL_KINDS.map((kind) => [kind, defaultsFor(kind)])
+) as Record<MediaKind, KindSettings>;
+
+/**
+ * Parses "90", "1:30", "01:02:03.5" into seconds. Returns undefined for an
+ * empty string and NaN for anything unparseable.
+ */
+export function parseTime(value: string): number | undefined {
+  const v = value.trim();
+  if (!v) return undefined;
+  if (!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(v)) return NaN;
+  return v.split(":").reduce((acc, part) => acc * 60 + Number(part), 0);
+}
 
 /** Map UI settings onto the shape the converters expect. */
 function toConverterSettings(
   kind: MediaKind,
   s: KindSettings
 ): ConversionSettings {
+  if (getOutputFormat(s.format, kind)?.engine === "audio") {
+    const num = (v: string) => (v === ORIGINAL || v === AUTO ? undefined : Number(v));
+    const start = parseTime(s.trimStart);
+    const end = parseTime(s.trimEnd);
+    return {
+      format: s.format,
+      quality: s.quality,
+      audio: {
+        bitrate: getOutputFormat(s.format, kind)?.supportsBitrate ? num(s.bitrate) : undefined,
+        sampleRate: num(s.sampleRate),
+        channels: num(s.channels),
+        start: start && Number.isFinite(start) ? start : undefined,
+        end: end !== undefined && Number.isFinite(end) ? end : undefined,
+        normalize: s.normalize || undefined,
+      },
+    };
+  }
   if (kind === "image") return { format: s.format, quality: s.quality };
   return {
     format: s.format,
@@ -120,7 +164,7 @@ export function useConversionQueue() {
 
   const kinds = useMemo(
     () =>
-      (["image", "video"] as MediaKind[]).filter((kind) =>
+      ALL_KINDS.filter((kind) =>
         items.some((item) => item.kind === kind)
       ),
     [items]
@@ -128,7 +172,10 @@ export function useConversionQueue() {
 
   /** Input format ids per kind, e.g. { image: ["gif", "png"] }. */
   const inputIds = useMemo(() => {
-    const ids: Record<MediaKind, string[]> = { image: [], video: [] };
+    const ids = Object.fromEntries(ALL_KINDS.map((k) => [k, [] as string[]])) as Record<
+      MediaKind,
+      string[]
+    >;
     for (const item of items)
       if (!ids[item.kind].includes(item.formatId)) ids[item.kind].push(item.formatId);
     return ids;
@@ -138,7 +185,7 @@ export function useConversionQueue() {
   // (e.g. MP4 was picked for GIFs and then a PNG is added), use the default.
   const settings = useMemo(() => {
     const result = { ...chosenSettings };
-    for (const kind of ["image", "video"] as MediaKind[]) {
+    for (const kind of ALL_KINDS) {
       const available = getOutputFormats(kind, inputIds[kind]);
       if (!available.some((f) => f.id === result[kind].format))
         result[kind] = {
@@ -229,6 +276,13 @@ export function useConversionQueue() {
     });
     setSettings(DEFAULT_SETTINGS);
   }, []);
+
+  const setDuration = useCallback(
+    (id: string, duration: number) => {
+      if (Number.isFinite(duration) && duration > 0) patch(id, { duration });
+    },
+    [patch]
+  );
 
   const markPreviewFailed = useCallback(
     (id: string) => patch(id, { previewState: "none" }),
@@ -329,8 +383,6 @@ export function useConversionQueue() {
   // Revoke object URLs on unmount.
   useEffect(() => () => itemsRef.current.forEach(revoke), []);
 
-
-
   return {
     items,
     kinds,
@@ -343,6 +395,7 @@ export function useConversionQueue() {
     removeItem,
     clear,
     markPreviewFailed,
+    setDuration,
     updateSettings,
     convertAll,
     isStale: (item: QueueItem) =>

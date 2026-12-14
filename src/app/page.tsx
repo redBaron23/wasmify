@@ -1,4 +1,4 @@
-import { Film, ImageIcon, Lock, Sparkles, Zap } from "lucide-react";
+import { Film, ImageIcon, Lock, Music, Sparkles, Zap } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { Converter } from "@/components/converter/converter";
 import {
@@ -52,6 +52,7 @@ const FAQ = [
 const KIND_ICONS: Record<MediaKind, typeof ImageIcon> = {
   image: ImageIcon,
   video: Film,
+  audio: Music,
 };
 
 export default function Home() {
@@ -129,7 +130,7 @@ export default function Home() {
                 the way.
               </p>
             </div>
-            <div className="mt-8 grid gap-4 md:grid-cols-2">
+            <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {(Object.keys(MEDIA_KINDS) as MediaKind[]).map((kind) => {
                 const Icon = KIND_ICONS[kind];
                 return (

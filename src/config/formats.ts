@@ -8,10 +8,14 @@
  * component needs to change.
  */
 
-export type MediaKind = "image" | "video";
+export type MediaKind = "image" | "video" | "audio";
 
-/** Which engine produces an output: Rust/wasm (+canvas) or ffmpeg.wasm. */
-export type ConversionEngine = "image" | "video";
+/**
+ * Which engine produces an output: Rust/wasm (+canvas) for images, or
+ * ffmpeg.wasm — "video" for video/GIF outputs, "audio" for audio-only outputs
+ * (audio files, and audio extracted from videos).
+ */
+export type ConversionEngine = "image" | "video" | "audio";
 
 export interface InputFormat {
   /** Short identifier, usually the canonical extension. */
@@ -42,12 +46,15 @@ export interface OutputFormat {
   supportsQuality?: boolean;
   /** Only offer this output when every input file is one of these formats. */
   onlyFrom?: string[];
+  /** Audio outputs: show the bitrate picker (lossy codecs). */
+  supportsBitrate?: boolean;
 }
 
 export const MEDIA_KINDS: Record<MediaKind, { label: string; plural: string }> =
   {
     image: { label: "Image", plural: "Images" },
     video: { label: "Video", plural: "Videos" },
+    audio: { label: "Audio file", plural: "Audio files" },
   };
 
 export const INPUT_FORMATS: InputFormat[] = [
@@ -68,6 +75,18 @@ export const INPUT_FORMATS: InputFormat[] = [
   { id: "mov", label: "MOV", kind: "video", extensions: ["mov"], mimeTypes: ["video/quicktime"] },
   { id: "avi", label: "AVI", kind: "video", extensions: ["avi"], mimeTypes: ["video/x-msvideo", "video/avi"] },
   { id: "mkv", label: "MKV", kind: "video", extensions: ["mkv"], mimeTypes: ["video/x-matroska"] },
+  // Audio (decoded by ffmpeg.wasm). Where an extension is shared with a video
+  // container (.webm, .mp4, .ogg) the MIME type decides; see findInputFormat.
+  { id: "mp3", label: "MP3", kind: "audio", extensions: ["mp3"], mimeTypes: ["audio/mpeg", "audio/mp3"] },
+  { id: "wav", label: "WAV", kind: "audio", extensions: ["wav", "wave"], mimeTypes: ["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"] },
+  { id: "ogg", label: "OGG", kind: "audio", extensions: ["ogg", "oga"], mimeTypes: ["audio/ogg", "application/ogg"] },
+  { id: "opus", label: "Opus", kind: "audio", extensions: ["opus"], mimeTypes: ["audio/opus"] },
+  { id: "aac", label: "AAC", kind: "audio", extensions: ["aac"], mimeTypes: ["audio/aac", "audio/x-aac"] },
+  { id: "m4a", label: "M4A", kind: "audio", extensions: ["m4a", "m4b"], mimeTypes: ["audio/mp4", "audio/x-m4a", "audio/m4a"] },
+  { id: "flac", label: "FLAC", kind: "audio", extensions: ["flac"], mimeTypes: ["audio/flac", "audio/x-flac"] },
+  { id: "wma", label: "WMA", kind: "audio", extensions: ["wma"], mimeTypes: ["audio/x-ms-wma"] },
+  { id: "aiff", label: "AIFF", kind: "audio", extensions: ["aiff", "aif", "aifc"], mimeTypes: ["audio/aiff", "audio/x-aiff"] },
+  { id: "weba", label: "WebM audio", kind: "audio", extensions: ["weba"], mimeTypes: ["audio/webm"] },
 ];
 
 export const OUTPUT_FORMATS: OutputFormat[] = [
@@ -88,7 +107,20 @@ export const OUTPUT_FORMATS: OutputFormat[] = [
   { id: "webm", label: "WebM", kind: "video", engine: "video", description: "Best for the web", mimeType: "video/webm", supportsQuality: true },
   { id: "mov", label: "MOV", kind: "video", engine: "video", description: "Apple devices", mimeType: "video/quicktime", supportsQuality: true },
   { id: "gif", label: "GIF", kind: "video", engine: "video", description: "Animated image", mimeType: "image/gif", supportsQuality: true },
-  { id: "mp3", label: "MP3", kind: "video", engine: "video", description: "Extract audio", mimeType: "audio/mpeg", supportsQuality: true },
+  // Video → audio track (ffmpeg.wasm, audio pipeline)
+  { id: "mp3", label: "MP3", kind: "video", engine: "audio", description: "Extract audio", mimeType: "audio/mpeg", supportsBitrate: true },
+  { id: "m4a", label: "M4A", kind: "video", engine: "audio", description: "Extract audio · AAC", mimeType: "audio/mp4", supportsBitrate: true },
+  { id: "ogg", label: "OGG", kind: "video", engine: "audio", description: "Extract audio · Vorbis", mimeType: "audio/ogg", supportsBitrate: true },
+  { id: "opus", label: "Opus", kind: "video", engine: "audio", description: "Extract audio · Opus", mimeType: "audio/ogg", supportsBitrate: true },
+  { id: "wav", label: "WAV", kind: "video", engine: "audio", description: "Extract audio · lossless", mimeType: "audio/wav" },
+  { id: "flac", label: "FLAC", kind: "video", engine: "audio", description: "Extract audio · lossless", mimeType: "audio/flac" },
+  // Audio (ffmpeg.wasm)
+  { id: "mp3", label: "MP3", kind: "audio", engine: "audio", description: "Plays everywhere", mimeType: "audio/mpeg", recommended: true, supportsBitrate: true },
+  { id: "m4a", label: "M4A", kind: "audio", engine: "audio", description: "AAC · Apple devices", mimeType: "audio/mp4", supportsBitrate: true },
+  { id: "ogg", label: "OGG", kind: "audio", engine: "audio", description: "Vorbis · open format", mimeType: "audio/ogg", supportsBitrate: true },
+  { id: "opus", label: "Opus", kind: "audio", engine: "audio", description: "Best at low bitrates", mimeType: "audio/ogg", supportsBitrate: true },
+  { id: "wav", label: "WAV", kind: "audio", engine: "audio", description: "Uncompressed", mimeType: "audio/wav" },
+  { id: "flac", label: "FLAC", kind: "audio", engine: "audio", description: "Lossless & smaller", mimeType: "audio/flac" },
 ];
 
 /** Extra video options. `ORIGINAL` means "keep the source value". */
@@ -110,9 +142,39 @@ export const VIDEO_FRAME_RATES = [
   { value: "24", label: "24 fps · Cinematic" },
 ];
 
+/** Audio options. `AUTO` lets the encoder pick (VBR / codec default). */
+export const AUTO = "auto";
+
+export const AUDIO_BITRATES = [
+  { value: AUTO, label: "Auto · High quality" },
+  { value: "320", label: "320 kbps · Best" },
+  { value: "256", label: "256 kbps" },
+  { value: "192", label: "192 kbps · Great" },
+  { value: "160", label: "160 kbps" },
+  { value: "128", label: "128 kbps · Good" },
+  { value: "96", label: "96 kbps" },
+  { value: "64", label: "64 kbps · Voice" },
+];
+
+export const AUDIO_SAMPLE_RATES = [
+  { value: ORIGINAL, label: "Original" },
+  { value: "48000", label: "48 kHz" },
+  { value: "44100", label: "44.1 kHz · CD" },
+  { value: "32000", label: "32 kHz" },
+  { value: "22050", label: "22.05 kHz" },
+  { value: "16000", label: "16 kHz · Voice" },
+];
+
+export const AUDIO_CHANNELS = [
+  { value: ORIGINAL, label: "Original" },
+  { value: "2", label: "Stereo" },
+  { value: "1", label: "Mono" },
+];
+
 export const DEFAULT_QUALITY: Record<MediaKind, number> = {
   image: 80,
   video: 75,
+  audio: 75,
 };
 
 // ---------------------------------------------------------------------------
@@ -126,16 +188,24 @@ export function getExtension(name: string): string {
 
 /**
  * Detects the input format. The extension wins because browsers often report
- * no (or a generic) MIME type for MKV, AVI, HEIC, etc.
+ * no (or a generic) MIME type for MKV, AVI, HEIC, etc. When the MIME type
+ * names a different format that also lists the extension (an audio-only
+ * .webm reported as audio/webm), the MIME type breaks the tie.
  */
 export function findInputFormat(file: File): InputFormat | undefined {
   const ext = getExtension(file.name);
-  const mime = file.type.toLowerCase();
+  const mime = file.type.toLowerCase().split(";")[0].trim();
+  const byMime = mime ? INPUT_FORMATS.find((f) => f.mimeTypes.includes(mime)) : undefined;
+  if (ext && byMime && byMime.kind === "audio" && SHARED_AUDIO_EXTENSIONS.includes(ext))
+    return byMime;
   return (
     INPUT_FORMATS.find((f) => ext && f.extensions.includes(ext)) ??
     INPUT_FORMATS.find((f) => mime && f.mimeTypes.includes(mime))
   );
 }
+
+/** Video containers that can also hold just audio (judged by MIME type). */
+const SHARED_AUDIO_EXTENSIONS = ["webm", "mp4", "mkv"];
 
 export function getInputFormats(kind: MediaKind): InputFormat[] {
   return INPUT_FORMATS.filter((f) => f.kind === kind);

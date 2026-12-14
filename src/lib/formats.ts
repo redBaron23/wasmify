@@ -35,6 +35,7 @@ export function detectFileKind(file: File): FileKind | null {
   const type = file.type.toLowerCase();
   if (type.startsWith("video/")) return "video";
   if (type.startsWith("image/")) return "image";
+  if (type.startsWith("audio/")) return "audio";
   return null;
 }
 
@@ -63,4 +64,5 @@ export const DROPZONE_ACCEPT = getDropzoneAccept();
 export const SUPPORTED_INPUT_LABEL = {
   image: formatList(getInputFormats("image")),
   video: formatList(getInputFormats("video")),
+  audio: formatList(getInputFormats("audio")),
 };
