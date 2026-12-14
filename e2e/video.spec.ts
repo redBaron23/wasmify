@@ -16,6 +16,12 @@ test("extracts MP3 audio from MP4", async ({ page }) => {
   expect(MAGIC.mp3(bytes)).toBe(true);
 });
 
+test("extracts M4A audio from MP4", async ({ page }) => {
+  const { download, bytes } = await convertOne(page, "sample.mp4", "video", "m4a", 90_000);
+  expect(download.suggestedFilename()).toBe("sample.m4a");
+  expect(MAGIC.mp4(bytes)).toBe(true);
+});
+
 test("converts WAV audio to MP3", async ({ page }) => {
   const { download, bytes } = await convertOne(page, "sample.wav", "audio", "mp3", 90_000);
   expect(download.suggestedFilename()).toBe("sample.mp3");

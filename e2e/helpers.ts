@@ -66,6 +66,8 @@ export const MAGIC = {
   webm: (b: Buffer) => b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
   mp3: (b: Buffer) =>
     b.subarray(0, 3).toString("latin1") === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0),
+  /** ISO BMFF (MP4/M4A/MOV): "ftyp" box at offset 4. */
+  mp4: (b: Buffer) => b.subarray(4, 8).toString("latin1") === "ftyp",
   zip: (b: Buffer) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])),
 };
 
