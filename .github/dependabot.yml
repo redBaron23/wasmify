@@ -14,6 +14,8 @@ updates:
         patterns: ["@ffmpeg/*"]
       serwist:
         patterns: ["serwist", "@serwist/*"]
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*", "tw-animate-css", "tailwind-merge"]
       testing:
         patterns: ["vitest", "@vitest/*", "jsdom", "@playwright/test"]
       dependencies:

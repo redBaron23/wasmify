@@ -111,7 +111,7 @@ export function ServiceWorkerRegistration() {
     <div
       role="status"
       data-testid="offline-indicator"
-      className="fixed bottom-4 left-4 z-[60] flex items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-lg backdrop-blur"
+      className="fixed bottom-4 left-4 z-60 flex items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-lg backdrop-blur-sm"
     >
       <WifiOff className="h-3.5 w-3.5" aria-hidden />
       {t.offline}

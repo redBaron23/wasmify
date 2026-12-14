@@ -44,9 +44,12 @@ export async function downloadAll(items: QueueItem[]) {
     })
   );
 
-  const data = await new Promise<Uint8Array>((resolve, reject) =>
+  const data = await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) =>
     // Media is already compressed, so just store it (fast, no CPU spike).
-    zip(entries, { level: 0 }, (err, out) => (err ? reject(err) : resolve(out)))
+    // fflate always allocates a fresh (non-shared) ArrayBuffer.
+    zip(entries, { level: 0 }, (err, out) =>
+      err ? reject(err) : resolve(out as Uint8Array<ArrayBuffer>)
+    )
   );
   const url = URL.createObjectURL(new Blob([data], { type: "application/zip" }));
   triggerDownload(url, "wasmify-converted.zip");

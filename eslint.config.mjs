@@ -13,12 +13,6 @@ const eslintConfig = defineConfig([
       "react-hooks/static-components": "warn",
     },
   },
-  {
-    files: ["tailwind.config.ts"],
-    rules: {
-      "@typescript-eslint/no-require-imports": "off",
-    },
-  },
   globalIgnores([
     ".next/**",
     "out/**",

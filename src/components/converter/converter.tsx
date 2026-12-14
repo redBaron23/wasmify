@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useDropzone, type FileRejection } from "react-dropzone";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -158,7 +158,7 @@ export function Converter({ preset }: ConverterProps = {}) {
     <div
       {...getRootProps({
         className: cn(
-          "relative scroll-mt-20 rounded-3xl border bg-card/80 shadow-xl shadow-primary/[0.04] backdrop-blur-xl outline-none transition-shadow",
+          "relative scroll-mt-20 rounded-3xl border bg-card/80 shadow-xl shadow-primary/4 backdrop-blur-xl outline-hidden transition-shadow",
           "dark:shadow-black/30",
           isDragActive && "ring-2 ring-primary ring-offset-4 ring-offset-background"
         ),
@@ -291,7 +291,7 @@ export function Converter({ preset }: ConverterProps = {}) {
 
       {/* Action bar */}
       {hasFiles && (
-        <div className="sticky bottom-0 z-10 flex flex-col-reverse gap-2 rounded-b-3xl border-t bg-card/95 p-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+        <div className="sticky bottom-0 z-10 flex flex-col-reverse gap-2 rounded-b-3xl border-t bg-card/95 p-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <p className="hidden text-sm text-muted-foreground sm:block">
             <Lock className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px" />
             {t.neverLeave}
@@ -363,7 +363,7 @@ export function Converter({ preset }: ConverterProps = {}) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl bg-primary/10 backdrop-blur-sm"
+            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl bg-primary/10 backdrop-blur-xs"
           >
             <div className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg">
               <Plus className="h-4 w-4" />
@@ -394,9 +394,9 @@ function EmptyDropzone({
       data-testid="dropzone"
       className={cn(
         "group relative flex w-full flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all duration-200 sm:py-16",
-        "border-muted-foreground/20 bg-gradient-to-b from-primary/[0.03] to-transparent",
-        "hover:border-primary/60 hover:from-primary/[0.06]",
-        "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
+        "border-muted-foreground/20 bg-linear-to-b from-primary/3 to-transparent",
+        "hover:border-primary/60 hover:from-primary/6",
+        "focus-visible:border-primary focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-primary/20",
         isDragActive && "scale-[0.99] border-primary from-primary/10"
       )}
     >

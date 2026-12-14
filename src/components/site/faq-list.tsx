@@ -1,10 +1,10 @@
 /** Accessible accordion of questions (native <details>, no JS). */
 export function FaqList({ items }: { items: { q: string; a: string }[] }) {
   return (
-    <div className="divide-y rounded-2xl border bg-card shadow-sm">
+    <div className="divide-y rounded-2xl border bg-card shadow-xs">
       {items.map(({ q, a }) => (
         <details key={q} className="group px-5 [&_summary::-webkit-details-marker]:hidden">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-medium outline-none focus-visible:text-primary sm:text-base">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-medium outline-hidden focus-visible:text-primary sm:text-base">
             <h3 className="font-medium">{q}</h3>
             <span
               aria-hidden
