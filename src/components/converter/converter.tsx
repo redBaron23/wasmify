@@ -11,6 +11,7 @@ import {
   ImageIcon,
   Loader2,
   Lock,
+  Music,
   Plus,
   RotateCcw,
   Upload,
@@ -53,7 +54,7 @@ export function Converter() {
             ? `“${rejected[0].name}” isn't a supported file`
             : `${rejected.length} files aren't supported`,
           {
-            description: `Try ${formatList(getInputFormats("image"))} images or ${formatList(getInputFormats("video"))} videos.`,
+            description: `Try ${formatList(getInputFormats("image"))} images, ${formatList(getInputFormats("video"))} videos or ${formatList(getInputFormats("audio"))} audio.`,
           }
         );
       }
@@ -231,6 +232,7 @@ export function Converter() {
                       disabled={isRunning}
                       onRemove={() => queue.removeItem(item.id)}
                       onPreviewError={() => queue.markPreviewFailed(item.id)}
+                      onDuration={(d) => queue.setDuration(item.id, d)}
                     />
                   ))}
                 </AnimatePresence>
@@ -377,7 +379,7 @@ function EmptyDropzone({
         <Upload className="h-7 w-7" />
       </motion.span>
       <span className="mt-6 text-lg font-semibold tracking-tight sm:text-xl">
-        {isDragActive ? "Drop your files here" : "Drop images or videos here"}
+        {isDragActive ? "Drop your files here" : "Drop images, videos or audio here"}
       </span>
       <span className="mt-1.5 text-sm text-muted-foreground">
         or{" "}
@@ -394,6 +396,10 @@ function EmptyDropzone({
         <span className="inline-flex items-center gap-1.5">
           <Film className="h-3.5 w-3.5" />
           {formatList(getInputFormats("video"))}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <Music className="h-3.5 w-3.5" />
+          {formatList(getInputFormats("audio"))}
         </span>
       </span>
     </button>

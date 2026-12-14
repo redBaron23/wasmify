@@ -1,8 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, ChevronDown, Film, ImageIcon } from "lucide-react";
+import { Check, ChevronDown, Film, ImageIcon, Music } from "lucide-react";
 import {
+  AUDIO_BITRATES,
+  AUDIO_CHANNELS,
+  AUDIO_SAMPLE_RATES,
   MEDIA_KINDS,
   MediaKind,
   VIDEO_FRAME_RATES,
@@ -26,7 +29,9 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
-import type { KindSettings } from "./use-conversion-queue";
+import { parseTime, type KindSettings } from "./use-conversion-queue";
+
+const KIND_ICONS = { image: ImageIcon, video: Film, audio: Music } as const;
 
 interface FormatSettingsProps {
   kind: MediaKind;
@@ -57,7 +62,8 @@ export function FormatSettings({
   const formats = getOutputFormats(kind, inputIds);
   const selected = formats.find((f) => f.id === settings.format);
   const isVideoEngine = selected?.engine === "video";
-  const KindIcon = kind === "video" ? Film : ImageIcon;
+  const isAudioEngine = selected?.engine === "audio";
+  const KindIcon = KIND_ICONS[kind];
   const [quality, setQuality] = useState(settings.quality);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
@@ -223,6 +229,188 @@ export function FormatSettings({
           </CollapsibleContent>
         </Collapsible>
       )}
+      {isAudioEngine && (
+        <AudioOptions
+          id={id}
+          supportsBitrate={!!selected?.supportsBitrate}
+          settings={settings}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      )}
     </section>
+  );
+}
+
+interface AudioOptionsProps {
+  id: string;
+  supportsBitrate: boolean;
+  settings: KindSettings;
+  disabled: boolean;
+  onChange: (update: Partial<KindSettings>) => void;
+}
+
+function OptionSelect({
+  id,
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs">
+        {label}
+      </Label>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger id={id} className="bg-background" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+const timeInputClass =
+  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm tabular-nums shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+
+function AudioOptions({
+  id,
+  supportsBitrate,
+  settings,
+  disabled,
+  onChange,
+}: AudioOptionsProps) {
+  const [open, setOpen] = useState(false);
+  // Trim fields are committed on blur/Enter so typing doesn't mark results stale.
+  const [start, setStart] = useState(settings.trimStart);
+  const [end, setEnd] = useState(settings.trimEnd);
+  const startValue = parseTime(start);
+  const endValue = parseTime(end);
+  const trimError =
+    Number.isNaN(startValue) || Number.isNaN(endValue)
+      ? "Use seconds (90) or minutes:seconds (1:30)."
+      : startValue !== undefined && endValue !== undefined && endValue <= startValue
+      ? "End must be after start."
+      : null;
+
+  return (
+    <div className="space-y-3">
+      {supportsBitrate && (
+        <div className="rounded-xl border bg-background/60 p-3">
+          <OptionSelect
+            id={`${id}-bitrate`}
+            label="Bitrate"
+            value={settings.bitrate}
+            options={AUDIO_BITRATES}
+            disabled={disabled}
+            onChange={(bitrate) => onChange({ bitrate })}
+          />
+        </div>
+      )}
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Audio options
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 transition-transform duration-200",
+              open && "rotate-180"
+            )}
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+          <div className="space-y-4 pt-3">
+            <div className="grid grid-cols-2 gap-3">
+              <OptionSelect
+                id={`${id}-rate`}
+                label="Sample rate"
+                value={settings.sampleRate}
+                options={AUDIO_SAMPLE_RATES}
+                disabled={disabled}
+                onChange={(sampleRate) => onChange({ sampleRate })}
+              />
+              <OptionSelect
+                id={`${id}-channels`}
+                label="Channels"
+                value={settings.channels}
+                options={AUDIO_CHANNELS}
+                disabled={disabled}
+                onChange={(channels) => onChange({ channels })}
+              />
+            </div>
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-medium">Trim</legend>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  id={`${id}-start`}
+                  aria-label="Trim start"
+                  inputMode="decimal"
+                  placeholder="Start · 0:00"
+                  value={start}
+                  disabled={disabled}
+                  aria-invalid={!!trimError}
+                  onChange={(e) => setStart(e.target.value)}
+                  onBlur={() => onChange({ trimStart: start.trim() })}
+                  onKeyDown={(e) => e.key === "Enter" && onChange({ trimStart: start.trim() })}
+                  className={timeInputClass}
+                />
+                <input
+                  id={`${id}-end`}
+                  aria-label="Trim end"
+                  inputMode="decimal"
+                  placeholder="End · full length"
+                  value={end}
+                  disabled={disabled}
+                  aria-invalid={!!trimError}
+                  onChange={(e) => setEnd(e.target.value)}
+                  onBlur={() => onChange({ trimEnd: end.trim() })}
+                  onKeyDown={(e) => e.key === "Enter" && onChange({ trimEnd: end.trim() })}
+                  className={timeInputClass}
+                />
+              </div>
+              <p
+                className={cn(
+                  "text-xs",
+                  trimError ? "text-destructive" : "text-muted-foreground"
+                )}
+              >
+                {trimError ?? "Optional. Applies to every file in this group."}
+              </p>
+            </fieldset>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor={`${id}-normalize`} className="text-sm">
+                  Normalize volume
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Even out loudness (EBU R128, −16 LUFS)
+                </p>
+              </div>
+              <Switch
+                id={`${id}-normalize`}
+                checked={settings.normalize}
+                onCheckedChange={(normalize) => onChange({ normalize })}
+                disabled={disabled}
+              />
+            </div>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
   );
 }
