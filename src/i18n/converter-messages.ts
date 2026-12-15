@@ -9,6 +9,26 @@
  * back to the English description in src/config/formats.ts.
  */
 import type { Locale } from "./config";
+import type { ConversionErrorCode } from "@/lib/conversion-errors";
+
+/** What the UI needs to explain a failed conversion (see use-conversion-queue). */
+interface ErrorInfo {
+  code: ConversionErrorCode;
+  message?: string;
+  retriedLight?: boolean;
+}
+
+/** Light-mode adjustments of a finished conversion (see video-converter). */
+interface LightInfo {
+  shortSide?: number;
+  fps?: number;
+  reason: "encoder-crash" | "out-of-memory" | "device";
+}
+
+const lightParts = (l: LightInfo) =>
+  [l.shortSide ? `${l.shortSide}p` : null, l.fps ? `${l.fps} fps` : null]
+    .filter(Boolean)
+    .join(", ");
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -105,6 +125,29 @@ const en = {
   trimOrderError: "End must be after start.",
   normalize: "Normalize volume",
   normalizeHint: "Even out loudness (EBU R128, −16 LUFS)",
+  errors: {
+    "encoder-crash":
+      "The video encoder crashed in this browser. Try MP4, a lower resolution, or another browser.",
+    "out-of-memory":
+      "Your browser ran out of memory. Try a lower resolution, a shorter clip or closing other tabs.",
+    unsupported: "This file's format or codec isn't supported.",
+    "no-video": "This file has no video track. Pick an audio format (MP3, WAV…) to extract its sound.",
+    "no-audio": "This file has no audio track to convert.",
+    "load-failed": "Couldn't load the converter. Check your connection and retry.",
+    failed: "Something went wrong while converting this file.",
+  } as Record<ConversionErrorCode, string>,
+  retriedLight: "Retrying in light mode didn't help either.",
+  errorText(error: ErrorInfo): string {
+    const base =
+      error.code === "failed" && error.message ? error.message : this.errors[error.code];
+    return error.retriedLight ? `${base} ${this.retriedLight}` : base;
+  },
+  lightMode: (l: LightInfo) =>
+    l.reason === "device"
+      ? `Light mode for this device's memory: ${lightParts(l)}`
+      : `Converted in light mode after the ${
+          l.reason === "out-of-memory" ? "browser ran out of memory" : "encoder crashed"
+        }: ${lightParts(l)}`,
   /** Image tools (compress, resize, crop, rotate/flip, metadata). */
   imageTools: {
     compression: "Compression",
@@ -250,6 +293,29 @@ const es: ConverterMessages = {
   trimOrderError: "El fin tiene que ser posterior al inicio.",
   normalize: "Normalizar volumen",
   normalizeHint: "Empareja el volumen (EBU R128, −16 LUFS)",
+  errors: {
+    "encoder-crash":
+      "El codificador de video falló en este navegador. Probá con MP4, una resolución menor u otro navegador.",
+    "out-of-memory":
+      "Tu navegador se quedó sin memoria. Probá con una resolución menor, un clip más corto o cerrando otras pestañas.",
+    unsupported: "El formato o códec de este archivo no es compatible.",
+    "no-video": "Este archivo no tiene video. Elegí un formato de audio (MP3, WAV…) para extraer el sonido.",
+    "no-audio": "Este archivo no tiene una pista de audio para convertir.",
+    "load-failed": "No se pudo cargar el conversor. Revisá tu conexión y reintentá.",
+    failed: "Algo salió mal al convertir este archivo.",
+  },
+  retriedLight: "Reintentar en modo liviano tampoco funcionó.",
+  errorText(error) {
+    const base =
+      error.code === "failed" && error.message ? error.message : this.errors[error.code];
+    return error.retriedLight ? `${base} ${this.retriedLight}` : base;
+  },
+  lightMode: (l) =>
+    l.reason === "device"
+      ? `Modo liviano por la memoria de este dispositivo: ${lightParts(l)}`
+      : `Convertido en modo liviano porque ${
+          l.reason === "out-of-memory" ? "el navegador se quedó sin memoria" : "el codificador falló"
+        }: ${lightParts(l)}`,
   imageTools: {
     compression: "Compresión",
     byQuality: "Calidad",

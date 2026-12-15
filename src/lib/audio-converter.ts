@@ -1,5 +1,6 @@
 import { getOutputMimeType } from "./formats";
 import { runFFmpegJob, type ProbeInfo } from "./ffmpeg";
+import { ConversionError } from "./conversion-errors";
 
 /**
  * Audio engine: converts audio files, and extracts the audio track of videos,
@@ -53,7 +54,18 @@ function codecArgs(format: string, bitrate?: number): string[] {
         ? ["-c:a", "libvorbis", "-b:a", `${bitrate}k`]
         : ["-c:a", "libvorbis", "-q:a", "6"];
     case "opus":
-      return ["-c:a", "libopus", "-b:a", `${bitrate ?? 128}k`, "-vbr", "on"];
+      // compression_level 4: libopus in @ffmpeg/core 0.12.10 aborts with
+      // "memory access out of bounds" on stereo input at the default (10).
+      return [
+        "-c:a",
+        "libopus",
+        "-b:a",
+        `${bitrate ?? 128}k`,
+        "-vbr",
+        "on",
+        "-compression_level",
+        "4",
+      ];
     case "flac":
       return ["-c:a", "flac", "-compression_level", "5"];
     case "wav":
@@ -87,7 +99,7 @@ export function buildAudioArgs(
   info: ProbeInfo
 ): string[] {
   if (!info.hasAudio) {
-    throw new Error("This file has no audio track to convert.");
+    throw new ConversionError("no-audio", "This file has no audio track to convert.");
   }
 
   const trim = resolveTrim(options, info.duration);
