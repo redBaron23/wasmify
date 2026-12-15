@@ -126,6 +126,10 @@ jobs:
           key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.ts') }}
           restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm build
+      # Performance budget: gzipped first-load JS per page (deterministic,
+      # unlike a Lighthouse score on a shared runner).
+      - name: Check first-load JS budget
+        run: node scripts/check-bundle-size.mjs
 
       - name: Get Playwright version
         id: playwright

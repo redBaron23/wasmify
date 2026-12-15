@@ -71,6 +71,20 @@ describe("ServiceWorkerRegistration", () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
+  it("waits for the page's load event before registering", async () => {
+    Object.defineProperty(document, "readyState", { value: "loading", configurable: true });
+    try {
+      await render();
+      expect(container.register).not.toHaveBeenCalled();
+      await act(async () => {
+        window.dispatchEvent(new Event("load"));
+      });
+      expect(container.register).toHaveBeenCalledOnce();
+    } finally {
+      delete (document as { readyState?: string }).readyState;
+    }
+  });
+
   it("does not register in development", async () => {
     vi.stubEnv("NODE_ENV", "development");
     await render();
@@ -86,7 +100,8 @@ describe("ServiceWorkerRegistration", () => {
     container.registration.dispatchEvent(new Event("updatefound"));
     worker.setState("installed");
 
-    expect(toast).toHaveBeenCalledOnce();
+    // sonner is imported on first use (src/lib/toast.ts).
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledOnce());
     const options = toast.mock.calls[0][1];
     expect(options.duration).toBe(Infinity);
 
@@ -102,7 +117,7 @@ describe("ServiceWorkerRegistration", () => {
     container.controller = {};
     container.registration.waiting = new FakeWorker();
     await render();
-    expect(toast).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledOnce());
   });
 
   it("does not prompt or reload on the first install", async () => {

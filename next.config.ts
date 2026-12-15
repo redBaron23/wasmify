@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
+import withBundleAnalyzer from "@next/bundle-analyzer";
 import { FFMPEG_BASE_PATH } from "./scripts/ffmpeg-version.mjs";
 import { LOCALES } from "./src/i18n/config";
 
@@ -115,4 +116,8 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withSerwist(nextConfig);
+// `ANALYZE=true pnpm build` writes bundle reports to .next/analyze/.
+export default withBundleAnalyzer({
+  enabled: process.env.ANALYZE === "true",
+  openAnalyzer: false,
+})(withSerwist(nextConfig));

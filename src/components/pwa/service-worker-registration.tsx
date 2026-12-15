@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useLocale } from "@/i18n/client";
 import type { Locale } from "@/i18n/config";
 
@@ -82,23 +82,31 @@ export function ServiceWorkerRegistration() {
     };
     document.addEventListener("visibilitychange", checkForUpdate);
 
-    sw.register(SW_URL, { scope: "/" })
-      .then((reg) => {
-        registration = reg;
-        if (reg.waiting && sw.controller) promptUpdate(reg.waiting);
-        reg.addEventListener("updatefound", () => {
-          const worker = reg.installing;
-          worker?.addEventListener("statechange", () => {
-            if (worker.state === "installed" && sw.controller) {
-              promptUpdate(worker);
-            }
+    // Register after `load` so the worker (and its precache of every chunk and
+    // both wasm modules) doesn't compete with the page's own first load.
+    const register = () =>
+      sw.register(SW_URL, { scope: "/" })
+        .then((reg) => {
+          registration = reg;
+          if (reg.waiting && sw.controller) promptUpdate(reg.waiting);
+          reg.addEventListener("updatefound", () => {
+            const worker = reg.installing;
+            worker?.addEventListener("statechange", () => {
+              if (worker.state === "installed" && sw.controller) {
+                promptUpdate(worker);
+              }
+            });
           });
-        });
-        if (isStandalone()) warmFFmpegCache();
-      })
-      .catch((error) => console.warn("Service worker registration failed", error));
+          if (isStandalone()) warmFFmpegCache();
+        })
+        .catch((error) =>
+          console.warn("Service worker registration failed", error)
+        );
+    if (document.readyState === "complete") register();
+    else window.addEventListener("load", register, { once: true });
 
     return () => {
+      window.removeEventListener("load", register);
       sw.removeEventListener("controllerchange", onControllerChange);
       document.removeEventListener("visibilitychange", checkForUpdate);
     };
