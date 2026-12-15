@@ -2,11 +2,13 @@
 // Service worker, compiled by @serwist/next to public/sw.js (production only).
 //
 // - Precache: the app shell (Next.js static chunks, CSS, fonts, the Rust/wasm
-//   image engine, the lazy SVG renderer and their worker), icons, the SVG
+//   image engine, the lazy SVG renderer and their worker, the Mediabunny chunk
+//   behind the WebCodecs video engine), icons, the SVG
 //   fonts (public/fonts), each locale's home page (/en, /es)
 //   and public/offline.html.
 // - ffmpeg.wasm (public/ffmpeg/<version>/, ~31 MB) is cached on first use —
-//   the app prefetches it as soon as a video is added — with CacheFirst: the
+//   the app prefetches it as soon as a video or audio file is added (only
+//   downloading it when WebCodecs will do the video work) — with CacheFirst: the
 //   folder is versioned, so a cached copy never goes stale.
 // - Navigations are NetworkFirst (defaultCache) and fall back to the cached
 //   page, then to /offline.html. Offline, "/" (normally a language redirect
