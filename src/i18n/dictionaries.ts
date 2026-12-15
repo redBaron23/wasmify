@@ -68,11 +68,11 @@ const en = {
       },
       {
         q: "Why does the first video take longer?",
-        a: "Video conversion uses ffmpeg compiled to WebAssembly. The first time you convert a video your browser downloads the converter (about 30 MB); after that it's cached and starts instantly.",
+        a: "In modern browsers (Chrome, Edge, Firefox, recent Safari…) MP4, WebM and MOV videos are converted with the browser's own hardware-accelerated encoders (WebCodecs), which start right away. GIFs, audio extraction and codecs the browser can't handle use ffmpeg compiled to WebAssembly: the first time, your browser downloads it (about 30 MB); after that it's cached and starts instantly.",
       },
       {
         q: "Is there a file size limit?",
-        a: "There's no artificial limit, but very large videos depend on how much memory your browser can use. If a conversion fails, try a smaller file or a lower resolution.",
+        a: "There's no artificial limit. With WebCodecs, videos are streamed frame by frame, so even long or 4K videos use a steady amount of memory. On the ffmpeg.wasm fallback, very large videos depend on how much memory your browser can use: if the encoder crashes or runs out of memory, Wasmify automatically retries in a lighter mode (lower resolution or frame rate) and tells you what it changed.",
       },
       {
         q: "Can I open iPhone HEIC photos?",
@@ -99,7 +99,7 @@ const en = {
         title: "Where are my files processed?",
         answer: "On your device. There is no upload step and no conversion server.",
         body: [
-          "When you drop a file, the browser reads it locally with the File API. The converter runs inside the page (in a Web Worker for images and in ffmpeg.wasm for video), produces the new file in memory and hands it to you as a download.",
+          "When you drop a file, the browser reads it locally with the File API. The converter runs inside the page (in a Web Worker for images, and with the browser's WebCodecs encoders or ffmpeg.wasm for video), produces the new file in memory and hands it to you as a download.",
           "Because nothing is sent over the network, conversion works offline once the page has loaded, and the speed depends on your device rather than on an internet connection.",
         ],
       },
@@ -110,7 +110,7 @@ const en = {
           "WebAssembly (Wasm) is a W3C standard that lets browsers run compiled code from languages like Rust and C at near-native speed, inside the same security sandbox as JavaScript.",
         body: [
           "Wasmify's image engine is written in Rust (the open-source `image` crate, libwebp, rav1e, resvg and a pure-Rust HEIC decoder) and compiled to WebAssembly, so iPhone HEIC photos and SVGs are decoded in Rust too. Only AVIF input is decoded by the browser first.",
-          "Video and audio conversions use ffmpeg.wasm, the FFmpeg multimedia toolkit compiled to WebAssembly. It produces MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV and animated GIF video, and MP3, M4A (AAC), OGG (Vorbis), Opus, WAV and FLAC audio — including audio extracted from videos.",
+          "Videos are converted with WebCodecs, the browser's built-in (often hardware-accelerated) video and audio codecs, with the open-source Mediabunny library reading and writing MP4, MOV and WebM files: MP4/MOV get H.264 + AAC, WebM gets VP9 (or VP8/AV1) + Opus. When the browser lacks a codec, and for animated GIF and audio, Wasmify uses ffmpeg.wasm, the FFmpeg multimedia toolkit compiled to WebAssembly. It produces MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV and GIF video, and MP3, M4A (AAC), OGG (Vorbis), Opus, WAV and FLAC audio — including audio extracted from videos.",
         ],
       },
       {
@@ -120,16 +120,16 @@ const en = {
           "Yes. Wasmify has no accounts, no file storage and no server-side processing, so there's nothing to leak or retain.",
         body: [
           "You can verify it yourself: open your browser's developer tools, go to the Network tab and convert a file — no request carries your file. The full source code is public on GitHub.",
-          "The only downloads are the app itself and, the first time you convert a video or audio file, the ffmpeg.wasm engine (about 30 MB), which your browser then caches.",
+          "The only downloads are the app itself and, when a video or audio file needs it, the ffmpeg.wasm engine (about 30 MB), which your browser then caches.",
         ],
       },
       {
         id: "performance",
         title: "How fast is it, and what are the limits?",
         answer:
-          "Images usually convert in well under a second; video takes roughly as long as a lightweight desktop encoder on the same machine, limited by the browser's memory.",
+          "Images usually convert in well under a second. Videos converted with WebCodecs often finish faster than real time (a 12-second 1080p phone clip takes a few seconds); with the ffmpeg.wasm fallback, video takes roughly as long as a lightweight desktop encoder on the same machine.",
         body: [
-          "Big videos (several hundred MB or 4K) can exceed the memory a browser tab is allowed to use. If a conversion fails, try a lower resolution or a shorter clip.",
+          "On the ffmpeg.wasm fallback, big videos (several hundred MB or 4K) can exceed the memory a browser tab is allowed to use. Wasmify then retries automatically at a lower resolution or frame rate and tells you; if it still fails, try a shorter clip.",
           "Wasmify doesn't load any conversion code until you start converting, so the page itself stays light and fast.",
         ],
       },
@@ -241,11 +241,11 @@ const es: Dictionary = {
       },
       {
         q: "¿Por qué el primer video tarda más?",
-        a: "La conversión de video usa ffmpeg compilado a WebAssembly. La primera vez que convertís un video, el navegador descarga el conversor (unos 30 MB); después queda en caché y arranca al instante.",
+        a: "En los navegadores modernos (Chrome, Edge, Firefox, recent Safari…) los videos MP4, WebM y MOV se convierten con los codificadores del propio navegador, acelerados por hardware (WebCodecs), que arrancan al instante. Los GIF, la extracción de audio y los códecs que el navegador no soporta usan ffmpeg compilado a WebAssembly: la primera vez el navegador lo descarga (unos 30 MB); después queda en caché y arranca al instante.",
       },
       {
         q: "¿Hay un límite de tamaño?",
-        a: "No hay un límite artificial, pero los videos muy grandes dependen de cuánta memoria pueda usar tu navegador. Si una conversión falla, probá con un archivo más chico o una resolución menor.",
+        a: "No hay un límite artificial. Con WebCodecs los videos se procesan cuadro por cuadro, así que incluso los largos o en 4K usan una cantidad de memoria estable. Con ffmpeg.wasm, los videos muy grandes dependen de cuánta memoria pueda usar tu navegador: si el codificador falla o se queda sin memoria, Wasmify reintenta automáticamente en modo liviano (menor resolución o cuadros por segundo) y te avisa qué cambió.",
       },
       {
         q: "¿Puedo abrir fotos HEIC del iPhone?",
@@ -272,7 +272,7 @@ const es: Dictionary = {
         title: "¿Dónde se procesan mis archivos?",
         answer: "En tu dispositivo. No hay paso de subida ni servidor de conversión.",
         body: [
-          "Cuando soltás un archivo, el navegador lo lee localmente con la File API. El conversor corre dentro de la página (en un Web Worker para imágenes y en ffmpeg.wasm para video), genera el archivo nuevo en memoria y te lo entrega como descarga.",
+          "Cuando soltás un archivo, el navegador lo lee localmente con la File API. El conversor corre dentro de la página (en un Web Worker para imágenes, y con los codificadores WebCodecs del navegador o ffmpeg.wasm para video), genera el archivo nuevo en memoria y te lo entrega como descarga.",
           "Como no se envía nada por la red, la conversión funciona sin conexión una vez cargada la página, y la velocidad depende de tu dispositivo y no de tu internet.",
         ],
       },
@@ -283,7 +283,7 @@ const es: Dictionary = {
           "WebAssembly (Wasm) es un estándar del W3C que permite a los navegadores ejecutar código compilado de lenguajes como Rust y C a velocidad casi nativa, dentro del mismo entorno aislado (sandbox) que JavaScript.",
         body: [
           "El motor de imágenes de Wasmify está escrito en Rust (la librería de código abierto `image`, libwebp, rav1e, resvg y un decodificador HEIC en Rust puro) y compilado a WebAssembly, así que las fotos HEIC del iPhone y los SVG también se decodifican en Rust. Solo los AVIF de entrada los decodifica primero el navegador.",
-          "Las conversiones de video y audio usan ffmpeg.wasm, el kit multimedia FFmpeg compilado a WebAssembly. Genera video MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV y GIF animado, y audio MP3, M4A (AAC), OGG (Vorbis), Opus, WAV y FLAC, incluido el audio extraído de videos.",
+          "Los videos se convierten con WebCodecs, los códecs de video y audio integrados en el navegador (muchas veces acelerados por hardware), con la biblioteca de código abierto Mediabunny para leer y escribir MP4, MOV y WebM: MP4/MOV usan H.264 + AAC y WebM usa VP9 (o VP8/AV1) + Opus. Cuando al navegador le falta un códec, y para GIF animado y audio, Wasmify usa ffmpeg.wasm, el kit multimedia FFmpeg compilado a WebAssembly. Genera video MP4 (H.264 + AAC), WebM (VP8 + Opus), MOV y GIF, y audio MP3, M4A (AAC), OGG (Vorbis), Opus, WAV y FLAC, incluido el audio extraído de videos.",
         ],
       },
       {
@@ -293,16 +293,16 @@ const es: Dictionary = {
           "Sí. Wasmify no tiene cuentas, ni almacenamiento de archivos, ni procesamiento en servidores, así que no hay nada que se pueda filtrar o guardar.",
         body: [
           "Podés comprobarlo vos mismo: abrí las herramientas de desarrollo del navegador, andá a la pestaña Red (Network) y convertí un archivo: ninguna solicitud lleva tu archivo. Todo el código fuente es público en GitHub.",
-          "Lo único que se descarga es la propia app y, la primera vez que convertís un video o un audio, el motor ffmpeg.wasm (unos 30 MB), que luego queda en la caché del navegador.",
+          "Lo único que se descarga es la propia app y, cuando un video o un audio lo necesita, el motor ffmpeg.wasm (unos 30 MB), que luego queda en la caché del navegador.",
         ],
       },
       {
         id: "performance",
         title: "¿Qué tan rápido es y qué límites tiene?",
         answer:
-          "Las imágenes suelen convertirse en menos de un segundo; el video tarda más o menos lo que un codificador liviano de escritorio en la misma máquina, limitado por la memoria del navegador.",
+          "Las imágenes suelen convertirse en menos de un segundo. Los videos convertidos con WebCodecs muchas veces terminan más rápido que su duración (un clip de celular de 12 segundos en 1080p tarda unos pocos segundos); con ffmpeg.wasm, el video tarda más o menos lo que un codificador liviano de escritorio en la misma máquina.",
         body: [
-          "Los videos grandes (varios cientos de MB o 4K) pueden superar la memoria que el navegador le permite usar a una pestaña. Si una conversión falla, probá con una resolución menor o un clip más corto.",
+          "Con ffmpeg.wasm, los videos grandes (varios cientos de MB o 4K) pueden superar la memoria que el navegador le permite usar a una pestaña. Wasmify entonces reintenta automáticamente con menor resolución o cuadros por segundo y te avisa; si aun así falla, probá con un clip más corto.",
           "Wasmify no carga ningún código de conversión hasta que empezás a convertir, así que la página en sí es liviana y rápida.",
         ],
       },

@@ -153,9 +153,11 @@ export function scaledSize(
 /** Video bitrate (bits/s) for WebCodecs encoders: quality 0-100 → bits per pixel. */
 export function videoBitrate(width: number, height: number, fps: number, quality: number): number {
   const q = Math.min(Math.max(quality, 0), 100) / 100;
-  // ~0.04 bpp (small) to ~0.2 bpp (near transparent) for H.264-class codecs.
-  const bitsPerPixel = 0.04 + q * q * 0.16;
-  const bitrate = width * height * Math.min(fps || 30, 60) * bitsPerPixel;
+  // ~0.03 bpp (small) to ~0.15 bpp (near transparent) for H.264-class codecs
+  // at 30 fps. Higher frame rates need less per frame (frames are more alike).
+  const bitsPerPixel = 0.03 + q * q * 0.12;
+  const frameFactor = 30 * Math.pow(Math.min(Math.max(fps || 30, 1), 60) / 30, 0.6);
+  const bitrate = width * height * frameFactor * bitsPerPixel;
   return Math.round(Math.min(Math.max(bitrate, 300_000), 40_000_000));
 }
 
