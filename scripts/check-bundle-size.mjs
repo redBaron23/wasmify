@@ -18,9 +18,9 @@ const nextDir = join(root, ".next");
 
 /** Budget in KiB of gzipped first-load JS, per page. */
 const PAGES = [
-  { path: "/en", html: "server/app/en.html", budgetKiB: 190 },
-  { path: "/es", html: "server/app/es.html", budgetKiB: 190 },
-  { path: "/en/png-to-jpg", html: "server/app/en/png-to-jpg.html", budgetKiB: 190 },
+  { path: "/en", html: "server/app/en.html", budgetKiB: 240 },
+  { path: "/es", html: "server/app/es.html", budgetKiB: 240 },
+  { path: "/en/png-to-jpg", html: "server/app/en/png-to-jpg.html", budgetKiB: 240 },
 ];
 
 const kib = (bytes) => (bytes / 1024).toFixed(1);

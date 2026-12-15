@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useDropzone, type FileRejection } from "react-dropzone";
-import { toast } from "@/lib/toast";
+import { AnimatePresence, motion } from "motion/react";
+import { toast } from "sonner";
 import {
   ArrowRight,
   Download,
@@ -21,30 +22,27 @@ import {
   formatList,
   getDropzoneAccept,
   getInputFormats,
+  getOutputFormat,
 } from "@/config/formats";
 import { cn } from "@/lib/utils";
 import { useConverterMessages } from "@/i18n/client";
 import { Stepper } from "./stepper";
-import { downloadAll } from "./download";
+import { FileItem } from "./file-item";
+import { downloadAll, formatBytes } from "./download";
 import { useConversionQueue, type ConverterPreset } from "./use-conversion-queue";
 
 const ACCEPT = getDropzoneAccept();
 
-// Everything shown once files are added (file list, output settings and the
-// animation library they use) lives in its own chunk, so the first load of
-// every page only carries the empty dropzone. It is fetched on the first sign
-// of intent (pointer, focus or drag over the converter), before the file
-// picker even opens, and otherwise when files are added.
-const loadFilesPanel = () =>
-  import("./files-panel").then((mod) => mod.FilesPanel);
-const FilesPanel = dynamic(loadFilesPanel, {
-  loading: () => (
-    <div className="p-4 sm:p-6" aria-hidden>
-      <div className="h-48 animate-pulse rounded-xl bg-muted/40" />
-    </div>
-  ),
-});
-const prefetchFilesPanel = () => void loadFilesPanel();
+// The output settings (Radix select/slider/switch/radio) only show up once
+// files are added, so keep them out of the initial bundle.
+const FormatSettings = dynamic(
+  () => import("./format-settings").then((m) => m.FormatSettings),
+  {
+    loading: () => (
+      <div className="h-48 animate-pulse rounded-xl bg-muted/40" aria-hidden />
+    ),
+  }
+);
 
 export interface ConverterProps {
   /**
@@ -57,7 +55,15 @@ export interface ConverterProps {
 export function Converter({ preset }: ConverterProps = {}) {
   const t = useConverterMessages();
   const queue = useConversionQueue(preset);
-  const { items, pending, completed, isRunning, addFiles } = queue;
+  const {
+    items,
+    kinds,
+    settings,
+    pending,
+    completed,
+    isRunning,
+    addFiles,
+  } = queue;
   const [isZipping, setIsZipping] = useState(false);
 
   const handleFiles = useCallback(
@@ -158,10 +164,6 @@ export function Converter({ preset }: ConverterProps = {}) {
         ),
         "aria-label": t.region,
         role: "region",
-        onPointerEnter: prefetchFilesPanel,
-        onPointerDown: prefetchFilesPanel,
-        onFocus: prefetchFilesPanel,
-        onDragEnter: prefetchFilesPanel,
       })}
       id="converter"
       data-testid="converter"
@@ -190,17 +192,102 @@ export function Converter({ preset }: ConverterProps = {}) {
         )}
       </div>
 
-      {!hasFiles ? (
-        <div className="p-3 animate-in fade-in duration-150 sm:p-4">
-          <EmptyDropzone
-            onBrowse={open}
-            isDragActive={isDragActive}
-            fromLabel={preset?.fromLabel}
-          />
-        </div>
-      ) : (
-        <FilesPanel queue={queue} totalSize={totalSize} onAddMore={open} />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {!hasFiles ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="p-3 sm:p-4"
+          >
+            <EmptyDropzone
+              onBrowse={open}
+              isDragActive={isDragActive}
+              fromLabel={preset?.fromLabel}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="files"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="grid lg:grid-cols-[minmax(0,1fr)_360px]"
+          >
+            {/* File list */}
+            <div className="min-w-0 p-4 sm:p-6">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {t.fileCount(items.length)}
+                  </span>{" "}
+                  · {formatBytes(totalSize)}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={open}
+                  data-testid="add-more"
+                  disabled={isRunning}
+                >
+                  <Plus />
+                  {t.addMore}
+                </Button>
+              </div>
+              <ul className="space-y-2" aria-label={t.filesToConvert}>
+                <AnimatePresence initial={false}>
+                  {items.map((item) => (
+                    <FileItem
+                      key={item.id}
+                      item={item}
+                      targetLabel={
+                        getOutputFormat(settings[item.kind].format, item.kind)
+                          ?.label ?? settings[item.kind].format
+                      }
+                      stale={queue.isStale(item)}
+                      disabled={isRunning}
+                      onRemove={() => queue.removeItem(item.id)}
+                      onPreviewError={() => queue.markPreviewFailed(item.id)}
+                      onDuration={(d) => queue.setDuration(item.id, d)}
+                    />
+                  ))}
+                </AnimatePresence>
+              </ul>
+              <p className="mt-4 hidden text-center text-xs text-muted-foreground sm:block">
+                {t.tipDrop}{" "}
+                <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">
+                  Ctrl
+                </kbd>{" "}
+                +{" "}
+                <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">
+                  V
+                </kbd>
+              </p>
+            </div>
+
+            {/* Settings */}
+            <aside
+              className="space-y-6 border-t p-4 sm:p-6 lg:border-l lg:border-t-0 lg:bg-muted/30"
+              aria-label={t.outputSettings}
+            >
+              {kinds.map((kind) => (
+                <FormatSettings
+                  key={kind}
+                  kind={kind}
+                  count={items.filter((i) => i.kind === kind).length}
+                  inputIds={queue.inputIds[kind]}
+                  settings={settings[kind]}
+                  disabled={isRunning}
+                  onChange={(update) => queue.updateSettings(kind, update)}
+                />
+              ))}
+            </aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Action bar */}
       {hasFiles && (
@@ -270,14 +357,21 @@ export function Converter({ preset }: ConverterProps = {}) {
       )}
 
       {/* Drag overlay */}
-      {isDragActive && hasFiles && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl bg-primary/10 backdrop-blur-xs animate-in fade-in">
-          <div className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg">
-            <Plus className="h-4 w-4" />
-            {t.dropToAdd}
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {isDragActive && hasFiles && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl bg-primary/10 backdrop-blur-xs"
+          >
+            <div className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg">
+              <Plus className="h-4 w-4" />
+              {t.dropToAdd}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -306,14 +400,13 @@ function EmptyDropzone({
         isDragActive && "scale-[0.99] border-primary from-primary/10"
       )}
     >
-      <span
-        className={cn(
-          "flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
-          isDragActive ? "-translate-y-1.5 scale-108" : "group-hover:-translate-y-0.5"
-        )}
+      <motion.span
+        animate={isDragActive ? { y: -6, scale: 1.08 } : { y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 300, damping: 18 }}
+        className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform group-hover:-translate-y-0.5"
       >
         <Upload className="h-7 w-7" />
-      </span>
+      </motion.span>
       <span className="mt-6 text-lg font-semibold tracking-tight sm:text-xl">
         {isDragActive
           ? t.dropHere
