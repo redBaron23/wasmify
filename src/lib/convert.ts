@@ -1,6 +1,9 @@
 import type { ConversionSettings as ImageVideoSettings } from "./media-converter";
 import type { AudioOptions } from "./audio-converter";
+import type { ConversionReport } from "./video-converter";
 import { getOutputFormats, type FileKind } from "./formats";
+
+export type { ConversionReport };
 
 export type ConversionSettings = ImageVideoSettings & {
   /** Audio-only outputs (audio files, or audio extracted from a video). */
@@ -17,7 +20,9 @@ export async function convertFile(
   file: File,
   kind: FileKind,
   settings: ConversionSettings,
-  onProgress: (progress: number) => void
+  onProgress: (progress: number) => void,
+  /** Engine used / light-mode adjustments (video outputs only). */
+  onReport?: (report: ConversionReport) => void
 ): Promise<Blob> {
   const target = getOutputFormats(file, kind).find((f) => f.value === settings.format);
   const engine = target?.engine ?? kind;
@@ -27,7 +32,9 @@ export async function convertFile(
   }
   if (engine === "video") {
     const { convertVideo } = await import("./video-converter");
-    return convertVideo(file, settings, onProgress);
+    return onReport
+      ? convertVideo(file, settings, onProgress, onReport)
+      : convertVideo(file, settings, onProgress);
   }
   const { convertImage } = await import("./media-converter");
   return convertImage(file, settings, onProgress);

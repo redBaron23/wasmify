@@ -1,5 +1,6 @@
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { getExtension } from "./formats";
+import { ConversionError, classifyError, toConversionError } from "./conversion-errors";
 
 /**
  * One shared, lazily loaded ffmpeg.wasm instance for the video and audio
@@ -61,8 +62,10 @@ export async function initFFmpeg(): Promise<FFmpeg> {
   } catch (error) {
     loadPromise = null;
     console.error("Failed to load ffmpeg.wasm:", error);
-    throw new Error(
-      "Could not load the media engine (ffmpeg.wasm). Check your connection and try again."
+    throw new ConversionError(
+      "load-failed",
+      "Could not load the media engine (ffmpeg.wasm). Check your connection and try again.",
+      { cause: error }
     );
   }
 }
@@ -177,6 +180,47 @@ export function runFFmpegJob(job: FFmpegJob): Promise<Blob> {
   return run;
 }
 
+/** Mount point of the read-only WORKERFS that exposes the input File. */
+const INPUT_DIR = "/input";
+
+/**
+ * Makes `file` readable by ffmpeg. WORKERFS reads the File lazily, in slices,
+ * so the input is never copied into the 2 GB wasm heap; MEMFS (a full copy)
+ * is only the fallback when mounting fails.
+ */
+async function provideInput(
+  ffmpeg: FFmpeg,
+  file: File,
+  name: string
+): Promise<{ path: string; cleanup: () => Promise<void> }> {
+  try {
+    const { FFFSType } = await import("@ffmpeg/ffmpeg");
+    await ffmpeg.createDir(INPUT_DIR).catch(() => {});
+    await ffmpeg.mount(FFFSType.WORKERFS, { blobs: [{ name, data: file }] }, INPUT_DIR);
+    return {
+      path: `${INPUT_DIR}/${name}`,
+      cleanup: async () => {
+        await ffmpeg.unmount(INPUT_DIR).catch(() => {});
+        await ffmpeg.deleteDir(INPUT_DIR).catch(() => {});
+      },
+    };
+  } catch (error) {
+    console.warn("WORKERFS unavailable, copying the input into memory:", error);
+    const { fetchFile } = await import("@ffmpeg/util");
+    await ffmpeg.writeFile(name, await fetchFile(file));
+    return { path: name, cleanup: () => ffmpeg.deleteFile(name).then(() => {}).catch(() => {}) };
+  }
+}
+
+/** Turns a non-zero ffmpeg exit into a typed error, using its log. */
+function exitError(code: number): ConversionError {
+  const detail = lastErrorLine();
+  const message = `ffmpeg failed (exit code ${code})${detail ? `: ${detail}` : ""}`;
+  const recent = logLines.slice(-30).join("\n");
+  const kind = classifyError(recent);
+  return new ConversionError(kind === "failed" ? "failed" : kind, message);
+}
+
 async function runJob({
   file,
   format,
@@ -190,19 +234,18 @@ async function runJob({
   onProgress(5);
 
   const inputExt = getExtension(file.name).replace(/[^a-z0-9]/g, "") || "bin";
-  const inputFile = `input.${inputExt}`;
   const outputFile = `output.${format}`;
 
-  const { fetchFile } = await import("@ffmpeg/util");
-  await ffmpeg.writeFile(inputFile, await fetchFile(file));
-  onProgress(8);
-
+  let input: Awaited<ReturnType<typeof provideInput>> | undefined;
   let succeeded = false;
   try {
-    const info = await probe(ffmpeg, inputFile);
+    input = await provideInput(ffmpeg, file, `input.${inputExt}`);
+    onProgress(8);
+
+    const info = await probe(ffmpeg, input.path);
     onProgress(10);
 
-    const args = buildArgs(inputFile, outputFile, info);
+    const args = buildArgs(input.path, outputFile, info);
     const duration = outputDuration?.(info) ?? info.duration;
 
     let current = 10;
@@ -237,24 +280,25 @@ async function runJob({
       ffmpeg.off("progress", onFFProgress);
     }
 
-    if (code !== 0) {
-      const detail = lastErrorLine();
-      throw new Error(`ffmpeg failed (exit code ${code})${detail ? `: ${detail}` : ""}`);
-    }
+    if (code !== 0) throw exitError(code);
 
     const data = await ffmpeg.readFile(outputFile);
     const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(data);
-    if (bytes.byteLength === 0) throw new Error("ffmpeg produced an empty file");
+    if (bytes.byteLength === 0) throw new ConversionError("failed", "ffmpeg produced an empty file");
 
     succeeded = true;
     onProgress(100);
     return new Blob([bytes as BlobPart], { type: mimeType });
+  } catch (error) {
+    // e.g. `RuntimeError: memory access out of bounds` when the core aborts.
+    throw toConversionError(error);
   } finally {
     if (succeeded) {
-      await ffmpeg.deleteFile(inputFile).catch(() => {});
+      await input?.cleanup();
       await ffmpeg.deleteFile(outputFile).catch(() => {});
     } else {
-      // A failed run can leave the wasm instance in a bad state; start fresh.
+      // A failed (and above all a crashed) run leaves the wasm instance
+      // unusable; the next job starts from a fresh worker.
       resetFFmpeg();
     }
   }

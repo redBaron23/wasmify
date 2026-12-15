@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Download,
+  Feather,
   Film,
   ImageIcon,
   Loader2,
@@ -71,6 +72,8 @@ export function FileItem({
       data-testid="file-item"
       data-status={stale ? "stale" : item.status}
       data-kind={item.kind}
+      data-engine={item.report?.engine}
+      data-error-code={item.error?.code}
       className={cn(
         "group relative flex items-center gap-3 rounded-xl border bg-background/60 p-2.5 pr-2 sm:gap-4 sm:p-3",
         item.status === "error" && "border-destructive/40 bg-destructive/5"
@@ -204,7 +207,16 @@ export function FileItem({
             data-testid="file-error"
           >
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            {item.error}
+            {item.error && t.errorText(item.error)}
+          </p>
+        )}
+        {done && item.report?.light && (
+          <p
+            className="mt-1 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
+            data-testid="file-light-mode"
+          >
+            <Feather className="h-3 w-3 shrink-0" />
+            {t.lightMode(item.report.light)}
           </p>
         )}
         {stale && item.status !== "converting" && (

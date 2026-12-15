@@ -26,7 +26,8 @@ import {
   toEngineOptions,
   type ImageToolSettings,
 } from "@/config/image-tools";
-import type { ConversionSettings } from "@/lib/convert";
+import type { ConversionReport, ConversionSettings } from "@/lib/convert";
+import type { ConversionErrorCode } from "@/lib/conversion-errors";
 
 const ALL_KINDS = Object.keys(MEDIA_KINDS) as MediaKind[];
 
@@ -51,6 +52,17 @@ export interface KindSettings {
   tools: ImageToolSettings;
 }
 
+/**
+ * A failed conversion. `code` is translated by the UI; `message` is the
+ * engine's own (English) text, shown only for code "failed".
+ */
+export interface QueueError {
+  code: ConversionErrorCode;
+  message?: string;
+  /** The converter already retried with lighter settings. */
+  retriedLight?: boolean;
+}
+
 export interface QueueItem {
   id: string;
   file: File;
@@ -64,7 +76,9 @@ export interface QueueItem {
   duration?: number;
   status: ItemStatus;
   progress: number;
-  error?: string;
+  error?: QueueError;
+  /** Engine used and light-mode adjustments of the last conversion. */
+  report?: ConversionReport;
   result?: {
     url: string;
     blob: Blob;
@@ -153,22 +167,22 @@ function outputName(file: File, format: string) {
   return `${base}.${format}`;
 }
 
-function errorMessage(error: unknown): string {
+function toQueueError(error: unknown): QueueError {
   const raw = (
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-      ? error
-      : ""
+    error instanceof Error ? error.message : typeof error === "string" ? error : ""
   ).trim();
-  if (/out of memory|allocation failed|memory access/i.test(raw))
-    return "Your browser ran out of memory. Try a smaller file or lower resolution.";
-  if (/failed to fetch|networkerror/i.test(raw))
-    return "Couldn't load the converter. Check your connection and retry.";
-  // The engines throw readable messages (e.g. "This video has no audio
-  // track"); show them when they're short enough to be useful.
-  if (raw && raw.length <= 160) return raw;
-  return "Something went wrong while converting this file.";
+  const code: ConversionErrorCode =
+    error && typeof error === "object" && "code" in error && typeof error.code === "string"
+      ? (error.code as ConversionErrorCode)
+      : /failed to fetch|networkerror/i.test(raw)
+      ? "load-failed"
+      : "failed";
+  const retriedLight =
+    !!error && typeof error === "object" && "retriedLight" in error && !!error.retriedLight;
+  // The engines throw readable messages (e.g. "The trim end must be after
+  // the start"); show them when they're short enough to be useful.
+  const message = raw && raw.length <= 160 ? raw : undefined;
+  return { code, message, retriedLight };
 }
 
 /** Pre-selected output, used by the conversion landing pages. */
@@ -382,7 +396,7 @@ export function useConversionQueue(preset?: ConverterPreset) {
     setItems((prev) =>
       prev.map((item) =>
         queue.some((q) => q.id === item.id)
-          ? { ...item, status: "queued", progress: 0, error: undefined }
+          ? { ...item, status: "queued", progress: 0, error: undefined, report: undefined }
           : item
       )
     );
@@ -403,17 +417,20 @@ export function useConversionQueue(preset?: ConverterPreset) {
 
         // lib/convert routes to the right engine (e.g. GIF → MP4 uses ffmpeg).
         const { convertFile } = await import("@/lib/convert");
+        let report: ConversionReport | undefined;
         const typed = await convertFile(
           item.file,
           item.kind,
           converterSettings,
-          onProgress
+          onProgress,
+          (r) => (report = r)
         );
 
         if (item.result) URL.revokeObjectURL(item.result.url);
         patch(id, {
           status: "done",
           progress: 100,
+          report,
           result: {
             blob: typed,
             url: URL.createObjectURL(typed),
@@ -424,7 +441,7 @@ export function useConversionQueue(preset?: ConverterPreset) {
         done++;
       } catch (error) {
         console.error(`Conversion failed for ${item.file.name}:`, error);
-        patch(id, { status: "error", progress: 0, error: errorMessage(error) });
+        patch(id, { status: "error", progress: 0, error: toQueueError(error) });
         failed++;
       }
     }
