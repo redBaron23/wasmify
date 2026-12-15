@@ -1,10 +1,13 @@
 import type { VideoConversionSettings } from "./video-converter";
 
-/** Placeholder until the WebCodecs engine lands: always falls back to ffmpeg. */
+/**
+ * Hook for a WebCodecs (hardware-accelerated) video engine. Returning null
+ * means "not handled here", and the caller falls back to ffmpeg.wasm. Until
+ * that engine lands every video goes through ffmpeg.wasm.
+ */
 export async function convertWithWebCodecs(
-  _file: File,
-  _options: VideoConversionSettings,
-  _onProgress: (progress: number) => void
+  ...args: [file: File, options: VideoConversionSettings, onProgress: (progress: number) => void]
 ): Promise<Blob | null> {
+  void args;
   return null;
 }
