@@ -79,6 +79,22 @@ export function preloadFFmpeg(): void {
   initFFmpeg().catch(() => {});
 }
 
+/**
+ * Downloads ffmpeg.wasm into the HTTP/service-worker cache without starting
+ * it. Used when videos will normally go through WebCodecs: ffmpeg is then
+ * only a fallback (GIF, audio extraction, unsupported codecs), and a running
+ * instance would hold ~100+ MB of memory for nothing.
+ */
+export function prefetchFFmpeg(): void {
+  if (ffmpegInstance || loadPromise) return;
+  // Everything ffmpeg.load() requests, including the worker's own imports.
+  for (const file of ["worker.js", "const.js", "errors.js", "ffmpeg-core.js", "ffmpeg-core.wasm"]) {
+    fetch(assetURL(file), { priority: "low" } as RequestInit)
+      .then((res) => res.arrayBuffer())
+      .catch(() => {});
+  }
+}
+
 /** Drops the instance so the next conversion starts from a fresh worker. */
 export function resetFFmpeg() {
   try {

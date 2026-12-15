@@ -1,10 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
-import { MAGIC, convertOne } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { MAGIC, addFiles, chooseFormat, convertAll, download, openConverter } from "./helpers";
 
 /**
- * Real-world video shapes (regression for "reel-manicura-team.mp4", a vertical
+ * Real-world video shapes, through both engines: WebCodecs (+ Mediabunny)
+ * where the browser can decode the input and encode the output, ffmpeg.wasm
+ * otherwise (Playwright's Chromium has no H.264/AAC, so MP4 inputs fall back
+ * to ffmpeg.wasm there while Chrome uses WebCodecs). Real-world video shapes (regression for "reel-manicura-team.mp4", a vertical
  * 1080×1920 phone reel with 48 kHz stereo AAC that failed with "Your browser
  * ran out of memory"). Outputs are checked with ffprobe: size, duration and
  * that the audio track survived.
@@ -58,28 +61,52 @@ function expectVideo(
 const CASES = [
   { input: "reel-1080x1920.mp4", format: "webm", width: 1080, height: 1920, duration: 2 },
   { input: "reel-1080x1920.mp4", format: "mp4", width: 1080, height: 1920, duration: 2 },
+  { input: "reel-1080x1920.webm", format: "webm", width: 1080, height: 1920, duration: 2 },
   { input: "landscape-1920x1080.mp4", format: "webm", width: 1920, height: 1080, duration: 2 },
   { input: "landscape-1920x1080.mp4", format: "mov", width: 1920, height: 1080, duration: 2 },
   { input: "uhd-3840x2160.mp4", format: "mp4", width: 3840, height: 2160, duration: 1 },
 ] as const;
 
+async function convertVideo(page: Page, input: string, format: string) {
+  await openConverter(page);
+  await addFiles(page, input);
+  await chooseFormat(page, "video", format);
+  await convertAll(page, 150_000);
+  const result = await download(page, page.getByTestId("download-file"));
+  const engine = await page.getByTestId("file-item").getAttribute("data-engine");
+  test.info().annotations.push({ type: "engine", description: engine ?? "unknown" });
+
+  const ext = input.split(".").pop()!;
+  expect(result.download.suggestedFilename()).toBe(input.replace(`.${ext}`, `.${format}`));
+  expect(format === "webm" ? MAGIC.webm(result.bytes) : MAGIC.mp4(result.bytes)).toBe(true);
+  await expect(page.getByTestId("file-error")).toHaveCount(0);
+  // Full resolution: no light-mode fallback was needed.
+  await expect(page.getByTestId("file-light-mode")).toHaveCount(0);
+  return { ...result, engine };
+}
+
 for (const c of CASES) {
   test(`converts ${c.input} (${c.width}×${c.height}) to ${c.format.toUpperCase()}`, async ({
     page,
   }) => {
-    const { download, bytes } = await convertOne(page, c.input, "video", c.format, 150_000);
-    expect(download.suggestedFilename()).toBe(c.input.replace(/\.mp4$/, `.${c.format}`));
-    expect(c.format === "webm" ? MAGIC.webm(bytes) : MAGIC.mp4(bytes)).toBe(true);
-
-    const item = page.getByTestId("file-item");
-    await expect(page.getByTestId("file-error")).toHaveCount(0);
-    // Full resolution: no light-mode fallback was needed.
-    await expect(page.getByTestId("file-light-mode")).toHaveCount(0);
-    test.info().annotations.push({
-      type: "engine",
-      description: (await item.getAttribute("data-engine")) ?? "unknown",
-    });
-
+    const { bytes } = await convertVideo(page, c.input, c.format);
     expectVideo(ffprobe(bytes, `out.${c.format}`), c);
   });
 }
+
+test("uses WebCodecs for VP9/Opus → WebM (every Chromium build has those codecs)", async ({
+  page,
+}) => {
+  const { engine } = await convertVideo(page, "reel-1080x1920.webm", "webm");
+  expect(engine).toBe("webcodecs");
+});
+
+test("falls back to ffmpeg.wasm without WebCodecs (older Safari/Firefox)", async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ["VideoEncoder", "VideoDecoder", "AudioEncoder", "AudioDecoder"])
+      delete (window as unknown as Record<string, unknown>)[name];
+  });
+  const { bytes, engine } = await convertVideo(page, "reel-1080x1920.mp4", "webm");
+  expect(engine).toBe("ffmpeg");
+  expectVideo(ffprobe(bytes, "out.webm"), { width: 1080, height: 1920, duration: 2 });
+});
